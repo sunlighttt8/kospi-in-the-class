@@ -30,16 +30,24 @@ try {
   await p.screenshot({ path: OUT + tag + 's02-news-top.png' });
   await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(200);
   await p.screenshot({ path: OUT + tag + 's03-news-scrolled.png' });
+  await p.evaluate(() => window.scrollTo(0, 1800)); await p.waitForTimeout(200);
+  await p.screenshot({ path: OUT + tag + 's03b-news-more.png' });
+  await p.screenshot({ path: OUT + tag + 's03c-news-full.png', fullPage: true });
   await p.click('[data-act="tab"][data-arg="market"]'); await p.waitForTimeout(300);
   await p.screenshot({ path: OUT + tag + 's04-market.png' });
   await p.click('.srow[data-arg="tech"]'); await p.waitForSelector('#sheetChart'); await p.waitForTimeout(400);
   await p.screenshot({ path: OUT + tag + 's05-sheet-top.png' });
   await p.hover('#sheetChart', { position: { x: 60, y: 120 } }); await p.waitForTimeout(150);
   await p.screenshot({ path: OUT + tag + 's05b-sheet-tooltip.png' });
-  await p.locator('#ticket').scrollIntoViewIfNeeded(); await p.click('[data-pct="50"]'); await p.waitForTimeout(200);
+  await p.evaluate(() => { const s = document.querySelector('.sheet'); if (s) s.scrollTop = s.scrollHeight; }); await p.waitForTimeout(200);
+  await p.screenshot({ path: OUT + tag + 's05c-sheet-bottom.png' });
+  await p.click('[data-act="orderSide"][data-arg="buy"]'); await p.waitForSelector('#ticket');
+  await p.click('[data-key="1"]'); await p.click('[data-key="2"]'); await p.waitForTimeout(150);
+  await p.screenshot({ path: OUT + tag + 's06a-keypad.png' });
+  await p.click('[data-pct="50"]'); await p.waitForTimeout(200);
   await p.screenshot({ path: OUT + tag + 's06-ticket.png' });
   await p.click('#tkBtn'); await p.waitForTimeout(500);
-  await p.click('.srow[data-arg="hwa"]'); await p.waitForSelector('#ticket'); await p.click('[data-pct="100"]'); await p.click('#tkBtn'); await p.waitForTimeout(400);
+  await p.click('.srow[data-arg="hwa"]'); await p.click('[data-act="orderSide"][data-arg="buy"]'); await p.waitForSelector('#ticket'); await p.click('[data-pct="100"]'); await p.click('#tkBtn'); await p.waitForTimeout(400);
   await p.screenshot({ path: OUT + tag + 's07-market-ordered.png' });
   await p.click('[data-act="tab"][data-arg="account"]'); await p.waitForTimeout(300);
   await p.screenshot({ path: OUT + tag + 's08-account.png' });
@@ -56,6 +64,7 @@ try {
   await p.screenshot({ path: OUT + tag + 's12-result-table.png' });
   for (let r = 2; r <= 4; r++) {
     await p.click('[data-act="soloNext"]'); await p.waitForSelector('#obBtn');
+    await p.click('[data-act="tab"][data-arg="market"]'); await p.waitForTimeout(200);
     await p.click('#obBtn'); await p.waitForTimeout(500);
     if (await p.locator('.breaking-modal').count()) { await p.click('.breaking-modal [data-act="closeOverlay"]'); await p.click('#obBtn'); }
     await p.waitForSelector('#srp', { timeout: 10000 }); await p.click('[data-act="skipReplay"]'); await p.waitForTimeout(400);
@@ -74,6 +83,13 @@ try {
   await h.screenshot({ path: OUT + tag + 'h02-lobby.png' });
   await h.click('[data-act="hostStartGame"]'); await h.waitForTimeout(1200);
   await h.screenshot({ path: OUT + tag + 'h03-round-paper.png' });
+  await h.screenshot({ path: OUT + tag + 'h03b-round-paper-full.png', fullPage: true });
+  await h.click('[data-act="hostQR"]'); await h.waitForTimeout(400);
+  await h.screenshot({ path: OUT + tag + 'h03c-qr-modal.png' });
+  await h.click('[data-act="closeOverlay"]');
+  await h.click('[data-act="hostMenu"]'); await h.waitForTimeout(300);
+  await h.screenshot({ path: OUT + tag + 'h03d-menu.png' });
+  await h.click('[data-act="closeOverlay"]');
   await h.click('[data-act="hostTab"][data-arg="board"]'); await h.waitForTimeout(500);
   await h.screenshot({ path: OUT + tag + 'h04-round-board.png' });
   await h.waitForTimeout(13000);

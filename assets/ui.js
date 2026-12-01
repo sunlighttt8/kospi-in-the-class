@@ -39,7 +39,7 @@ function openOverlay(html, opt = {}) {
   closeOverlay(true);
   const root = $('overlay');
   const d = document.createElement('div');
-  d.className = 'overlay' + (opt.center ? ' center' : '') + (opt.wide ? ' wide center' : '');
+  d.className = 'overlay' + (opt.center ? ' ov-center' : '') + (opt.wide ? ' ov-wide ov-center' : '');
   d.dataset.kind = opt.kind || '';
   d.innerHTML = opt.raw ? html : `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(opt.title || '')}">${opt.center || opt.wide ? '' : '<div class="grab"></div>'}${opt.title != null ? `<div class="sheet-h"><h3>${esc(opt.title)}</h3><button class="sheet-x" data-act="closeOverlay" aria-label="닫기">×</button></div>` : ''}${html}</div>`;
   d.addEventListener('click', e => { if (e.target === d && opt.dismiss !== false) closeOverlay(); });
@@ -60,37 +60,39 @@ function closeOverlay(silent) {
 function ask(title, body, buttons = [{ label: '취소', value: false, style: 'line' }, { label: '확인', value: true, style: 'primary' }]) {
   return new Promise(resolve => {
     const id = 'ask' + Date.now();
-    openOverlay(`<div class="col" style="gap:14px"><h2>${esc(title)}</h2>${body ? `<div class="muted t15" style="line-height:1.65">${body}</div>` : ''}
-      <div class="row" style="gap:8px;flex-wrap:wrap">${buttons.map((b, i) => `<button class="btn ${b.style || 'line'} grow" data-ask="${id}" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`, { center: true, kind: 'ask', onClose: () => resolve(null) });
+    openOverlay(`<div class="ask col" style="gap:16px"><h2>${esc(title)}</h2>${body ? `<div class="body">${body}</div>` : ''}
+      <div class="btns">${buttons.map((b, i) => `<button class="btn lg ${b.style || 'line'}" data-ask="${id}" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`, { center: true, kind: 'ask', onClose: () => resolve(null) });
     OVERLAY.el.querySelectorAll(`[data-ask="${id}"]`).forEach(btn => btn.addEventListener('click', () => { const v = buttons[+btn.dataset.i].value; OVERLAY && (OVERLAY.onClose = null); closeOverlay(true); resolve(v); }));
   });
 }
 function notifyBox(title, body) { return ask(title, body, [{ label: '확인', value: true, style: 'primary' }]); }
 
-/* ---------- 테마 ---------- */
-const THEME_KEY = 'kitc_theme';
-function applyTheme(forRole) {
-  const pref = LS.get(THEME_KEY + '_' + (forRole || 'x'));
-  const mode = pref === 'dark' ? 'dark' : 'light';
-  document.documentElement.dataset.theme = mode; document.body.dataset.theme = mode;
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = mode === 'dark' ? '#08101F' : '#F1F3F6';
-  document.body.classList.toggle('board', mode === 'dark' && forRole === 'host');
-  return mode;
+/* ---------- 테마 (밝은 화면 한 가지) ---------- */
+function applyTheme() {
+  document.documentElement.dataset.theme = 'light'; document.body.dataset.theme = 'light';
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = '#FFFFFF';
+  return 'light';
 }
-function toggleTheme(forRole) {
-  const cur = document.body.dataset.theme === 'dark' ? 'dark' : 'light';
-  LS.set(THEME_KEY + '_' + (forRole || 'x'), cur === 'dark' ? 'light' : 'dark');
-  applyTheme(forRole);
+
+/* ---------- QR · 복사 ---------- */
+function qrSvg(text, alt) {
+  if (!window.qrcode) return '<p class="faint t13">QR을 만들지 못했어요</p>';
+  try { const t = qrcode(0, 'M'); t.addData(text); t.make(); return t.createSvgTag({ cellSize: 6, margin: 0, scalable: true, alt: alt || 'QR 코드' }); }
+  catch (e) { return '<p class="faint t13">QR을 만들지 못했어요</p>'; }
+}
+async function copyText(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg || '복사했어요'); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast(okMsg || '복사했어요'); } catch (e2) { toast('복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.', 3000); } ta.remove(); }
 }
 
 /* ---------- 상단 바 ---------- */
 function topbar(right, opt = {}) {
-  return `<header class="topbar ${opt.narrow ? 'page-top' : ''}"><div class="in" ${opt.narrow ? 'style="max-width:480px"' : ''}>
-    <button class="wordmark" data-act="${opt.home || 'home'}" style="background:none;border:0;cursor:pointer" aria-label="처음 화면">${BRAND.mark(30)}<span class="wm-text"><b>${opt.short ? '코스피 인 더 클래스' : '코스피 인 더 클래스'}</b>${opt.sub ? `<small>${esc(opt.sub)}</small>` : ''}</span></button>
+  const title = opt.title || '코스피 인 더 클래스';
+  return `<header class="topbar ${opt.narrow ? 'narrow' : ''}"><div class="in">
+    <button class="wordmark" data-act="${opt.home || 'home'}" aria-label="${esc(opt.homeLabel || '처음 화면')}">${BRAND.mark(opt.markSize || 32)}<span class="wm-text"><b>${esc(title)}</b>${opt.sub ? `<small>${esc(opt.sub)}</small>` : ''}</span></button>
     <div class="tb-right">${right || ''}</div></div></header>`;
 }
 const soundBtn = () => `<button class="icon-btn" data-act="toggleSound" aria-label="효과음 ${SOUND.enabled() ? '끄기' : '켜기'}" title="효과음">${SOUND.enabled() ? BRAND.ICON.soundOn(19) : BRAND.ICON.soundOff(19)}</button>`;
-const themeBtn = role => `<button class="icon-btn" data-act="toggleTheme" data-arg="${role || ''}" aria-label="화면 밝기 바꾸기" title="밝게/어둡게">${document.body.dataset.theme === 'dark' ? BRAND.ICON.sun(19) : BRAND.ICON.moon(19)}</button>`;
 const levelChip = code => { const L = LEVELS[code] || LEVELS.H; return `<span class="chip lv lv-${L.code}">${L.name}</span>`; };
 const clockChip = (big) => `<span class="clock ${big ? 'big' : ''}" data-clock style="display:none"></span>`;
 

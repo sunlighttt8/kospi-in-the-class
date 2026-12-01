@@ -24,7 +24,9 @@ const CLOCK = {
 };
 const REQ_TIMEOUT = 9000;
 function gameFetch(input, init = {}) {
-  const h = new Headers(init.headers || {}); h.set('x-game-token', GAME_TOKEN); if (ROOM_CODE_HDR) h.set('x-room-code', ROOM_CODE_HDR);
+  // 다른 기기에서 넘겨받은 진행자 키가 있으면 진행자 요청에는 그 키를 씀 (학생용 기기 키는 그대로)
+  const tok = S.role === 'host' && S.hostKey ? S.hostKey : GAME_TOKEN;
+  const h = new Headers(init.headers || {}); h.set('x-game-token', tok); if (ROOM_CODE_HDR) h.set('x-room-code', ROOM_CODE_HDR);
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), REQ_TIMEOUT);
   const t0 = Date.now();
   return fetch(input, { ...init, headers: h, signal: ctl.signal }).then(res => { CLOCK.learnHeader(res.headers.get('date'), t0, Date.now()); return res; }).finally(() => clearTimeout(timer));
@@ -42,7 +44,7 @@ const S = {
   room: null, players: [], subs: [], allSubs: [],
   me: null, mySub: null, hist: [], allPlayers: [],
   target: {}, targetRound: -1, holdings: {}, ledger: null, sending: false, lastSentAt: 0, autoRound: -1,
-  tab: 'news', brkSeen: {}, net: true, busy: false, hostTab: 'paper', setupLevel: null,
+  tab: 'news', brkSeen: {}, net: true, busy: false, hostTab: 'paper', setupLevel: null, hostKey: null, autoSettleAt: 0,
 };
 let LV = null, MK = null, EN = null;
 function useLevel(code) { const g = gameFor(code); LV = g.L; MK = g.MK; EN = g.EN; S.level = g.L.code; }
@@ -50,8 +52,20 @@ useLevel('H');
 
 const SK_HOST = 'kitc_host_v5', SK_STU = 'kitc_stu_v5';
 const fresh = s => (s && s.at && Date.now() - s.at < 12 * 3600 * 1000) ? s : null;
-function saveHost() { LS.set(SK_HOST, { roomId: S.roomId, roomCode: S.roomCode, level: S.level, at: Date.now() }); }
-function saveStu() { LS.set(SK_STU, { roomId: S.roomId, roomCode: S.roomCode, playerId: S.playerId, name: S.name, level: S.level, at: Date.now() }); }
+function saveHost() { LS.set(SK_HOST, { roomId: S.roomId, roomCode: S.roomCode, level: S.level, key: S.hostKey || null, at: Date.now() }); }
+function saveStu() { LS.set(SK_STU, { roomId: S.roomId, roomCode: S.roomCode, playerId: S.playerId, name: S.name, level: S.level, at: Date.now() }); rememberPlayer(); }
+/* 이 기기로 들어간 방과 참가자 기록: 창을 닫거나 '나가기'를 눌러도 같은 폰이면 다시 이어서 들어감 */
+const SK_MINE = 'kitc_mine_v5';
+function rememberPlayer() {
+  if (!S.roomCode || !S.playerId) return;
+  const m = LS.get(SK_MINE) || {}; m[S.roomCode] = { roomId: S.roomId, roomCode: S.roomCode, playerId: S.playerId, name: S.name, level: S.level, at: Date.now() };
+  Object.keys(m).forEach(k => { if (!fresh(m[k])) delete m[k]; }); LS.set(SK_MINE, m);
+}
+function minePlayer(code) { const m = LS.get(SK_MINE) || {}; return fresh(m[String(code || '').toUpperCase()]); }
+function forgetPlayer(code) { const m = LS.get(SK_MINE) || {}; delete m[String(code || '').toUpperCase()]; LS.set(SK_MINE, m); }
+const brkKey = () => 'kitc_brk_' + S.roomId;
+function saveBrk() { LS.set(brkKey(), S.brkSeen); }
+const doneKey = r => 'kitc_done_' + (S.playerId || 'x') + '_' + r;
 const myBalance = () => Number(S.me && S.me.balance != null ? S.me.balance : START);
 const draftKey = r => 'kitc_draft_' + (S.playerId || 'x') + '_' + r;
 function genCode(level) { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = level; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
@@ -65,8 +79,11 @@ const localId = p => p + (++localSeq) + '_' + Math.random().toString(36).slice(2
 const API = {
   live: () => S.mode === 'live',
   async updateRoom(patch) {
-    if (API.live()) await q(sb.from('invest_rooms').update(patch).eq('id', S.roomId));
-    else Object.assign(LOCAL.room, patch);
+    if (API.live()) {
+      // 권한이 없으면 오류 없이 0건이 바뀌므로, 바뀐 행을 돌려받아 확인
+      const rows = await q(sb.from('invest_rooms').update(patch).eq('id', S.roomId).select('id'));
+      if (!rows || !rows.length) { const e = new Error('이 기기에는 이 방의 진행 권한이 없어요. 방을 만든 기기에서 [다른 기기에서 이어서 진행]으로 넘겨받아 주세요.'); e.code = 'NOHOST'; throw e; }
+    } else Object.assign(LOCAL.room, patch);
     S.room = { ...S.room, ...patch };
   },
   async players() { return API.live() ? q(sb.from('invest_players').select('*').eq('room_id', S.roomId).order('created_at')) : LOCAL.players.map(p => ({ ...p })); },
@@ -133,6 +150,8 @@ async function tickHost() {
     lastHostSig = sig;
     if (S.players.length > prevCount && prevCount >= 0 && S.room.stage === 'lobby') SOUND.pop();
     setNet(true); paint();
+    // 정산 도중 진행자 화면이 꺼졌다가 돌아오면 이어서 정산 (여러 번 해도 결과가 같음)
+    if (S.room.stage === 'closing' && !S.busy && Date.now() - S.autoSettleAt > 15000) { S.autoSettleAt = Date.now(); setTimeout(() => { if (S.room && S.room.stage === 'closing' && !S.busy) ACT.hostClose(); }, 400); }
   } catch (e) { console.warn('host tick', e); setNet(false); }
   finally { ticking = false; }
 }
@@ -167,9 +186,9 @@ function studentStageChanged(prev, sig) {
   const seen = S.brkSeen, last = seen._r || 0;
   if (stage === 'lobby' || round < last) {
     Object.keys(seen).forEach(k => { if (k !== '_r' && +k >= Math.max(1, round)) delete seen[k]; });
-    for (let k = Math.max(1, round); k <= NROUNDS; k++) SS.del(`kitc_rp_${S.roomId}_${k}_${S.playerId}`);
+    for (let k = Math.max(1, round); k <= NROUNDS; k++) { SS.del(`kitc_rp_${S.roomId}_${k}_${S.playerId}`); LS.del(doneKey(k)); }
   }
-  seen._r = round; SS.set('kitc_brk_' + S.roomId, seen);
+  seen._r = round; saveBrk();
   // 마감된 라운드의 보내지 못한 주문은 더 이상 쓸 수 없음 (다음 판 같은 라운드에 섞이지 않게)
   for (let k = 1; k <= NROUNDS; k++) if (!(stage === 'round' && k === round)) LS.del(draftKey(k));
   if (prev && stage === 'round') { SOUND.whoosh(); vibrate(60); }
@@ -204,7 +223,7 @@ function updClock() {
     if (S.role === 'host' && sec <= 10 && sec >= 1 && sec !== lastTickSec) { lastTickSec = sec; SOUND.tick(sec <= 3); }
     const r = S.room.round;
     // 속보: 마감 1분 전 모든 화면에
-    if (LV.BREAKING && LV.BREAKING[r] && ms <= 60000 && ms > 0 && !S.brkSeen[r] && !S.busy) { S.brkSeen[r] = true; SS.set('kitc_brk_' + S.roomId, S.brkSeen); showBreaking(r); }
+    if (LV.BREAKING && LV.BREAKING[r] && ms <= 60000 && ms > 0 && !S.brkSeen[r] && !S.busy) { S.brkSeen[r] = true; if (S.mode === 'solo') soloSave(); else if (S.mode === 'live') saveBrk(); showBreaking(r); }
     // 학생: 시간이 끝나면 아직 보내지 않은 주문을 자동 전송
     if (S.role === 'student' && S.mode === 'live' && ms <= 1500 && S.autoRound !== r && typeof pendingOrders === 'function' && pendingOrders()) { S.autoRound = r; sendOrders(true); }
   }
@@ -214,7 +233,7 @@ function showBreaking(r) {
   SOUND.alarm(); vibrate([200, 100, 200, 100, 300]);
   if (S.role === 'host') {
     openOverlay(`<div class="breaking-modal lg" role="alertdialog" aria-labelledby="brk-hd-h"><div class="bh"><span class="siren"></span>속보</div>
-      <div class="bb paper"><h3 class="np-hd" id="brk-hd-h">${esc(LV.BREAKING[r].hd)}</h3><div class="np-bd">${esc(LV.BREAKING[r].bd)}</div>
+      <div class="bb np paper"><div class="np-meta"><span>코스피일보 호외</span><span>${PAPER.dateText(LV, r)}</span></div><h3 class="np-hd" id="brk-hd-h">${esc(LV.BREAKING[r].hd)}</h3><div class="np-bd"><p>${PAPER.linkify(LV.BREAKING[r].bd, false)}</p></div>
       <button class="btn primary lg block mt-l" data-act="closeOverlay">닫기</button></div></div>`, { raw: true, center: true, kind: 'breaking' });
   } else {
     openOverlay(PAPER.breakingModal(LV, r), { center: true, kind: 'breaking', raw: true });
@@ -225,7 +244,7 @@ function showBreaking(r) {
 /* ---------- 방에서 나갔을 때 ---------- */
 function hostGone() { stopPolling(); LS.del(SK_HOST); S.role = null; S.mode = null; S.room = null; location.hash = '#/'; render(); notifyBox('방을 찾을 수 없어요', '처음 화면으로 돌아왔어요. 새 방을 만들어 주세요.'); }
 function studentGone(msg) {
-  stopPolling(); LS.del(SK_STU);
+  stopPolling(); LS.del(SK_STU); forgetPlayer(S.roomCode);
   const code = S.roomCode, name = S.name;
   S.playerId = null; S.mode = null; S.room = null; S.me = null;
   renderJoin($('app'), { code, name, msg });

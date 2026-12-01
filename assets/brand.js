@@ -32,13 +32,13 @@ const BRAND = (() => {
     const c = byKey[k]; if (!c) return '';
     return `<svg class="logo-svg" viewBox="0 0 48 48" width="${size}" height="${size}" role="img" aria-label="${c.name} 로고" ${extra}><circle cx="24" cy="24" r="24" fill="${c.color}"/>${GLYPH[k](c.color)}</svg>`;
   }
-  /* 게임 마크: 칠판 받침대 위 세 개의 캔들(하락·상승·상승) */
+  /* 게임 마크: 딥틸 칠판 위 세 개의 캔들(하락·상승·상승)과 민트 받침 */
   function mark(size = 32) {
-    return `<svg class="kitc-mark" viewBox="0 0 48 48" width="${size}" height="${size}" role="img" aria-label="코스피 인 더 클래스"><rect width="48" height="48" rx="12" fill="#101B33"/>
-      <path d="M14 15.5v18" stroke="#3D8BFF" stroke-width="2" stroke-linecap="round"/><rect x="10.5" y="19" width="7" height="10.5" rx="1.6" fill="#3D8BFF"/>
-      <path d="M24 10v20" stroke="#FF4D4F" stroke-width="2" stroke-linecap="round"/><rect x="20.5" y="13.5" width="7" height="12.5" rx="1.6" fill="#FF4D4F"/>
-      <path d="M34 6.5v19" stroke="#FF4D4F" stroke-width="2" stroke-linecap="round"/><rect x="30.5" y="9" width="7" height="13" rx="1.6" fill="#FF4D4F"/>
-      <rect x="8" y="36" width="32" height="3.6" rx="1.8" fill="#FFB800"/></svg>`;
+    return `<svg class="kitc-mark" viewBox="0 0 48 48" width="${size}" height="${size}" role="img" aria-label="코스피 인 더 클래스"><rect width="48" height="48" rx="12" fill="#224A45"/>
+      <path d="M14 15.5v18" stroke="#A4D9F3" stroke-width="2" stroke-linecap="round"/><rect x="10.5" y="19" width="7" height="10.5" rx="1.6" fill="#A4D9F3"/>
+      <path d="M24 10v20" stroke="#FFB392" stroke-width="2" stroke-linecap="round"/><rect x="20.5" y="13.5" width="7" height="12.5" rx="1.6" fill="#FFB392"/>
+      <path d="M34 6.5v19" stroke="#FFB392" stroke-width="2" stroke-linecap="round"/><rect x="30.5" y="9" width="7" height="13" rx="1.6" fill="#FFB392"/>
+      <rect x="8" y="36" width="32" height="3.6" rx="1.8" fill="#42B89E"/></svg>`;
   }
   function wordmark(sub = true) {
     return `<span class="wordmark">${mark(30)}<span class="wm-text"><b>코스피 인 더 클래스</b>${sub ? '<small>KOSPI in the Class</small>' : ''}</span></span>`;
@@ -51,11 +51,25 @@ const BRAND = (() => {
     check: s => I('<path d="m5 12.5 4.2 4.2L19 7"/>', s),
     soundOn: s => I('<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/>', s),
     soundOff: s => I('<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>', s),
-    sun: s => I('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>', s),
-    moon: s => I('<path d="M20 14.5A8 8 0 0 1 9.5 4 7.5 7.5 0 1 0 20 14.5Z"/>', s),
     teacher: s => I('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/><path d="m7 12 3-3 2.5 2L17 7"/>', s),
     robot: s => I('<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9.5 16h5"/>', s),
     screen: s => I('<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M3 13.5h18M9 21h6"/>', s),
+    qr: s => I('<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h3v3M20.5 14v.01M14 20.5h3M20.5 17.5v3h-3"/>', s),
+    more: s => I('<circle cx="5.5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="18.5" cy="12" r="1.2" fill="currentColor"/>', s),
+    link: s => I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', s),
+    users: s => I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/>', s),
+    refresh: s => I('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', s),
+    chevL: s => I('<path d="m15 5-7 7 7 7"/>', s),
+    chevR: s => I('<path d="m9 5 7 7-7 7"/>', s),
+    backspace: s => I('<path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7Z"/><path d="m12 9 6 6M18 9l-6 6"/>', s),
+    devices: s => I('<rect x="2.5" y="5" width="13" height="9" rx="1.5"/><path d="M1 17.5h16"/><rect x="17.5" y="9" width="5" height="10" rx="1.2"/>', s),
+    home: s => I('<path d="M3 11 12 4l9 7"/><path d="M5 9.5V20h14V9.5"/>', s),
+    info: s => I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', s),
+    news: s => I('<rect x="3" y="4" width="15" height="16" rx="1.5"/><path d="M18 8h3v10a2 2 0 0 1-2 2"/><path d="M7 8h7M7 12h7M7 16h4"/>', s),
+    wallet: s => I('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>', s),
+    copy: s => I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', s),
+    logout: s => I('<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>', s),
+    play: s => I('<path d="M7 5v14l11-7Z"/>', s),
   };
   return { logo, mark, wordmark, favicon, GLYPH, ICON };
 })();

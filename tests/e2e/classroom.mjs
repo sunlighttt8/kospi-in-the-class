@@ -34,7 +34,8 @@ async function answer(c, label) { await c.p.locator('[data-ask]', { hasText: lab
 
 try {
   /* ---------- 진행자: 방 만들기 ---------- */
-  const host = await newClient('host', { viewport: { width: 1440, height: 900 } });
+  let hostOffline = false;
+  const host = await newClient('host', { viewport: { width: 1440, height: 900 } }, () => hostOffline);
   await host.p.goto(BASE);
   await clickAct(host, 'hostStart');
   await host.p.waitForSelector('.level-cards');
@@ -94,8 +95,8 @@ try {
     if (await c.p.locator('.overlay').count()) await clickAct(c, 'closeOverlay').catch(() => {});
     if (!(await c.p.locator(`.srow[data-act="stock"][data-arg="${k}"]`).count())) { await clickAct(c, 'tab', 'market'); await c.p.waitForTimeout(300); }
     await c.p.locator(`.srow[data-act="stock"][data-arg="${k}"]`).click();
+    await c.p.locator(`[data-act="orderSide"][data-arg="${side}"]`).click();
     await c.p.waitForSelector('#ticket');
-    if (side === 'sell') await c.p.locator('[data-side="sell"]').click();
     await c.p.locator(`[data-pct="${pctBtn}"]`).click();
     await c.p.locator('#tkBtn').click();
   }
@@ -112,7 +113,14 @@ try {
   await B.p.waitForFunction(() => S.mySub && S.mySub.alloc.pharm > 0, null, { timeout: 10000 });
   await clickAct(A, 'tab', 'account'); await A.p.waitForTimeout(400);
   await shot(A, '09-student-account', true);
-  await host.p.waitForFunction(() => S.subs.length === 2, null, { timeout: 15000 });
+  // C: 아무것도 사지 않고 '주문 없이 완료' → 선생님 화면에 주문 낸 학생으로 보임
+  await clickAct(C, 'tab', 'market'); await C.p.waitForTimeout(300);
+  await C.p.locator('#obBtn[data-act="finishOrders"]').click();
+  await C.p.waitForSelector('[data-ask]'); await answer(C, '주문 없이 완료');
+  await C.p.waitForFunction(() => S.mySub && S.mySub.round === 1 && isDone(), null, { timeout: 10000 });
+  await C.p.waitForSelector('#doneCard');
+  await shot(C, '09b-student-done');
+  await host.p.waitForFunction(() => S.subs.length === 3, null, { timeout: 15000 });
   await shot(host, '10-host-round1-progress');
 
   /* 마감 → 리플레이 */
@@ -121,7 +129,7 @@ try {
     if (expectAsk) { await host.p.waitForSelector('[data-ask]'); await answer(host, '마감하고 장 시작'); }
     await waitStage(host, 'reveal', round, 40000);
   }
-  await closeRound(1);
+  await closeRound(1, false);
   log('round 1 revealed');
   await host.p.waitForTimeout(3500);
   await shot(host, '11-host-replay-mid');
@@ -154,6 +162,21 @@ try {
     await A.p.locator('.breaking-modal [data-act="closeOverlay"]').click();
     await host.p.locator('.breaking-modal [data-act="closeOverlay"]').click();
   }
+  // A: 창이 닫혔다가 같은 폰으로 QR을 다시 찍음 → 이름 입력 없이 이어짐
+  const aPid = await st(A, () => S.playerId);
+  await A.p.goto('about:blank'); await A.p.goto(BASE + '#/play?code=' + code);
+  await A.p.waitForFunction(id => S.playerId === id && S.room && S.room.stage === 'round' && S.room.round === 2, aPid, { timeout: 15000 });
+  if (await A.p.locator('.breaking-modal').count()) await A.p.locator('.breaking-modal [data-act="closeOverlay"]').click();
+  log('same-phone QR resume ok');
+  // C: '이 기기에서 게임 나가기' 후 같은 이름으로 다시 입장 → 같은 참가자로 이어짐
+  const cPid = await st(C, () => S.playerId);
+  if (await C.p.locator('.breaking-modal').count()) await C.p.locator('.breaking-modal [data-act="closeOverlay"]').click();
+  await C.p.evaluate(() => document.querySelector('[data-act="studentLeave"]').click()); await answer(C, '나가기');
+  await C.p.waitForFunction(() => !S.playerId, null, { timeout: 5000 });
+  await C.p.goto(BASE + '#/play?code=' + code); await C.p.waitForSelector('#joinName');
+  await C.p.fill('#joinName', '박서준(3반)'); await C.p.click('#joinBtn');
+  await C.p.waitForFunction(id => S.playerId === id && S.room && S.room.round === 2, cPid, { timeout: 15000 });
+  log('leave + same-name rejoin ok');
   await order(A, 'tech', 'sell', 50);
   await A.p.waitForFunction(() => S.mySub && S.mySub.round === 2, null, { timeout: 10000 });
   assert.ok((await st(B, () => S.holdings.pharm)) > 0, 'B carries pharm');
@@ -196,21 +219,33 @@ try {
   const bId = await st(B, () => S.playerId);
   await clickAct(host, 'hostPlayer', bId);
   await clickAct(host, 'hostIssueRejoin', bId);
-  await host.p.waitForSelector('#rjOut .big-code', { timeout: 10000 });
-  const pin = (await host.p.textContent('#rjOut .big-code')).trim();
+  await host.p.waitForSelector('#rjOut .code4', { timeout: 10000 });
+  await shot(host, '16b-host-personal-qr');
+  const pin = (await host.p.textContent('#rjOut .code4')).trim();
   await clickAct(host, 'closeOverlay');
+  // B가 새 폰으로 선생님의 개인 QR을 찍음 (QR 주소 = 방 코드 + 재입장 코드 + 이름)
   const B2 = await newClient('B2', { ...phone });
-  await B2.p.goto(BASE + '#/play?code=' + code);
-  await B2.p.fill('#joinName', '이도윤');
-  await B2.p.locator('details summary').click();
-  await B2.p.fill('#rjCode', pin);
-  await clickAct(B2, 'rejoin');
+  await B2.p.goto(BASE + '#/play?code=' + code + '&rj=' + pin + '&n=' + encodeURIComponent('이도윤'));
   await B2.p.waitForFunction(id => S.playerId === id && S.room && S.room.stage === 'reveal', bId, { timeout: 15000 });
-  log('rejoin ok');
+  assert.equal(await st(B2, () => location.hash.includes('rj=')), false, 'rejoin code is removed from the address bar');
+  log('rejoin via personal QR ok');
 
-  /* ---------- 4라운드 → 최종 ---------- */
-  await clickAct(host, 'hostNext');
+  /* ---------- 진행 넘기기: 다른 기기에서 진행 이어받기 ---------- */
+  const hostToken = await st(host, () => localStorage.getItem('kitc_game_token'));
+  const H2 = await newClient('H2', { viewport: { width: 1280, height: 800 } });
+  await H2.p.goto(BASE + '#/host?code=' + code + '&key=' + hostToken);
+  await waitStage(H2, 'reveal', 3);
+  assert.equal(await st(H2, () => location.hash.includes('key=')), false, 'host key is removed from the address bar');
+  await H2.p.waitForSelector('#rpResults:not([hidden])', { timeout: 25000 });
+
+  /* ---------- 4라운드 → 최종 (4라운드는 넘겨받은 기기에서 시작) ---------- */
+  await clickAct(H2, 'hostNext');
   await waitStage(host, 'round', 4);
+  log('host handoff ok');
+  await H2.ctx.close();
+  // 진행자 화면 새로고침 → 그대로 이어짐
+  await host.p.reload(); await waitStage(host, 'round', 4);
+  log('host reload resume ok');
   await waitStage(B2, 'round', 4); await B2.p.waitForTimeout(500);
   await order(B2, 'bank', 'sell', 100);
   await B2.p.waitForFunction(() => S.mySub && S.mySub.round === 4 && !S.mySub.alloc.bank, null, { timeout: 10000 });
@@ -221,7 +256,12 @@ try {
   const brk4 = await st(host, () => !!(LV.BREAKING && LV.BREAKING[4]) && !S.brkSeen[4]);
   if (brk4) { await host.p.waitForSelector('[data-ask]'); await answer(host, '속보 없이 마감'); }
   await host.p.waitForSelector('[data-ask]', { timeout: 5000 }).then(() => answer(host, '마감하고 장 시작')).catch(() => {});
+  // 정산 도중 진행자 기기가 끊겼다가 새로고침 → 저절로 이어서 정산
+  await host.p.waitForFunction(() => S.room && S.room.stage !== 'round', null, { timeout: 20000 });
+  hostOffline = true; await host.p.waitForTimeout(300);
+  hostOffline = false; await host.p.reload();
   await waitStage(host, 'reveal', 4, 40000);
+  log('settle after host reload ok', await st(host, () => S.autoSettleAt > 0 ? '(auto-settled on resume)' : '(finished before reload)'));
   await host.p.waitForSelector('#rpResults:not([hidden])', { timeout: 25000 });
   await clickAct(host, 'hostNext');
   await waitStage(host, 'final');

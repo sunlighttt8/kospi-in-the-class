@@ -15,13 +15,13 @@ ACT.soloStart = () => {
 };
 function renderSoloSetup(app) {
   const saved = LS.get(SOLO_KEY);
-  const cards = LEVEL_ORDER.map(code => { const L = LEVELS[code]; return `<button class="lcard ${S.setupLevel === code ? 'on' : ''}" data-act="soloLevel" data-arg="${code}" aria-pressed="${S.setupLevel === code}" style="padding:14px"><div class="lt"><b style="font-size:20px">${L.label}</b>${levelChip(code)}</div><p class="t13">${esc(L.pitch)}</p></button>`; }).join('');
-  app.innerHTML = topbar(`${themeBtn('student')}`, { narrow: true, home: 'home' }) + `<main class="page free">
-    <div class="rhead"><h1 style="font-size:28px">혼자 연습</h1></div>
-    <p class="muted t15 mt-s">AI 투자자 11명과 ${NROUNDS}라운드 수익률을 겨뤄요. 제목만 보고 사는 AI, 기사 속 숫자까지 읽는 AI, 한 종목에 다 거는 AI가 섞여 있어요.</p>
-    ${saved && saved.room && saved.room.stage !== 'final' ? `<button class="role resume mt-m" data-act="soloResume" style="width:100%"><b>이어서 하기</b><span>${esc((LEVELS[saved.level] || LEVELS.H).label)} · ${saved.room.round}라운드 진행 중</span></button>` : ''}
-    <label class="lbl mt-l">난이도</label><div class="col">${cards}</div>
-    <label class="lbl mt-m" for="soloName">이름 (선택)</label><input class="field" id="soloName" maxlength="14" placeholder="나" value="${esc((saved && saved.name) || '')}">
+  document.body.classList.remove('paper-bg');
+  const cards = LEVEL_ORDER.map(code => { const L = LEVELS[code]; return `<button class="lcard ${S.setupLevel === code ? 'on' : ''}" data-act="soloLevel" data-arg="${code}" aria-pressed="${S.setupLevel === code}"><div class="lt"><b>${L.label}</b><span class="chk">${BRAND.ICON.check(16)}</span></div><p>${esc(L.pitch)}</p></button>`; }).join('');
+  app.innerHTML = topbar('', { narrow: true, home: 'home' }) + `<main class="page free">
+    <div class="form-head"><h1>혼자 연습</h1><p>AI 투자자 11명과 ${NROUNDS}라운드 수익률을 겨뤄요. 제목만 보고 사는 AI, 기사 속 숫자까지 읽는 AI, 한 종목에 다 거는 AI가 섞여 있어요.</p></div>
+    ${saved && saved.room && saved.room.stage !== 'final' ? `<button class="resume-card" style="margin:0 0 14px" data-act="soloResume"><span class="ic">${BRAND.ICON.play(20)}</span><span><b>하던 게임 이어서 하기</b><span>${esc((LEVELS[saved.level] || LEVELS.H).label)} · ${saved.room.round}라운드</span></span><span class="go">이어하기</span></button>` : ''}
+    <label class="lbl">난이도</label><div class="col">${cards}</div>
+    <label class="lbl mt-l" for="soloName">이름 (선택)</label><input class="field" id="soloName" maxlength="14" placeholder="나" value="${esc((saved && saved.name) || '')}">
     <button class="btn primary lg block mt-m" data-act="soloBegin">게임 시작</button>
     <div class="center mt-m"><button class="link" data-act="home">처음 화면으로</button></div></main>`;
 }
@@ -61,11 +61,6 @@ function soloSubmit(alloc, spent) {
   if (i >= 0) LOCAL.subs[i] = row; else LOCAL.subs.push(row);
   soloSave(); S.mySub = { ...row }; return true;
 }
-function soloOrderUI() {
-  if (S.mode !== 'solo') return;
-  const B = $('obBtn'); if (!B || S.sending) return;
-  B.disabled = false; B.className = 'btn primary block lg'; B.dataset.act = 'soloOpen'; delete B.dataset.arg; B.textContent = '장 시작하기';
-}
 function soloClock() {
   if (S.mode !== 'solo' || !S.room || S.room.stage !== 'round') return;
   const ms = remainMs(); if (ms != null && ms <= 0 && !soloOpening) ACT.soloOpen(true);
@@ -98,8 +93,8 @@ ACT.soloNext = () => {
 function soloFinalButtons() {
   const ranked = [...LOCAL.players].sort((a, b) => Number(b.balance) - Number(a.balance));
   const rows = ranked.map((p, i) => `<div class="lbrow ${p.id === 'me' ? 'me' : ''} ${i < 3 ? 'top' : ''}"><span class="rk">${i + 1}</span><span class="nm">${esc(p.name)}${p.style ? ` <span class="faint t12">AI ${EN.BOT_STYLES[p.style].label}</span>` : ''}</span><span class="rt"><span class="bal">${won(p.balance)}</span><br><span class="sub ${cls(p.balance - START)}">${pct((p.balance / START - 1) * 100, 1)}</span></span></div>`).join('');
-  return `<div class="panel mt-m"><div class="panel-h"><h3>AI 투자자와의 순위</h3></div><div class="lb">${rows}</div>
-    <p class="hint">헤드라인파는 제목만 보고, 분석파는 기사 속 숫자까지 읽고 투자했어요.</p></div>
+  return `<section class="card mt-m"><div class="card-h"><h3>AI 투자자와의 순위</h3></div><div class="lb">${rows}</div>
+    <p class="hint">헤드라인파는 제목만 보고, 분석파는 기사 속 숫자까지 읽고 투자했어요.</p></section>
     <div class="row mt-m"><button class="btn primary lg grow" data-act="soloAgain">같은 난이도로 다시</button><button class="btn line lg" data-act="soloStart">난이도 바꾸기</button></div>`;
 }
 ACT.soloAgain = () => soloInit(S.level, S.name || '나');
