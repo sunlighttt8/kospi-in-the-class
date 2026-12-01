@@ -1,0 +1,53 @@
+import fs from 'node:fs/promises';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+
+const html=await fs.readFile(new URL('./index.html',import.meta.url),'utf8');
+const js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+new vm.Script(js);
+const sdk=await (await fetch('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js')).text();
+await fs.writeFile(new URL('./sdk.js',import.meta.url),sdk);
+function client(){
+ const fields={joinCode:{value:''},joinName:{value:''}};
+ const ctx={console,fetch,Headers,Request,Response,URL,URLSearchParams,AbortController,TextEncoder,TextDecoder,crypto:webcrypto,atob,btoa,setTimeout,clearTimeout,setInterval,clearInterval,
+ location:{origin:'https://sunlighttt8.github.io',pathname:'/kospi-in-the-class/',hash:''},
+ document:{currentScript:{tagName:'SCRIPT',src:'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'},getElementById:id=>fields[id]||null},addEventListener:()=>{},alert:m=>{throw Error(m)},confirm:()=>true};
+ ctx.window=ctx;ctx.self=ctx;ctx.globalThis=ctx;
+ vm.createContext(ctx);vm.runInContext(sdk,ctx);
+ vm.runInContext(js.replace('/* boot */', '/* boot */\n/*').replace('</unused>','')+'\n*/',ctx);
+ vm.runInContext('render=()=>{}; go=()=>{}; startPolling=()=>{};',ctx);
+ return {ctx,fields,run:s=>vm.runInContext(s,ctx)};
+}
+const host=client(), student=client(), outsider=client();
+await host.run('createRoomLive()');
+const room=host.run('JSON.parse(JSON.stringify(ROOM))');
+assert.ok(room?.id,'Host created room');
+await fs.writeFile(new URL('./test-rooms.json',import.meta.url),JSON.stringify([room.id]));
+student.fields.joinCode.value=room.code;student.fields.joinName.value='연결확인';
+await student.run('doJoin()');
+assert.ok(student.run('ME.playerId'),'Student joined');
+await host.run('tickHost()');assert.equal(host.run('PLAYERS.length'),1);
+assert.equal((await outsider.run("sb.from('invest_rooms').select('*').throwOnError()" )).data.length,0);
+outsider.run('requestRoomCode='+JSON.stringify(room.code));
+assert.equal((await outsider.run("sb.from('invest_rooms').update({stage:'final'}).eq('id',"+JSON.stringify(room.id)+").select().throwOnError()")).data.length,0);
+await host.run('hostStartGame()');
+for(let round=1;round<=4;round++){
+ await student.run('tickStudent()');assert.equal(student.run('ROOM.round'),round);
+ student.run("localAlloc={hwa:2,bank:1};");
+ await student.run('stuSubmit()');
+ await host.run('tickHost()');assert.equal(host.run('SUBS.length'),1);
+ const expected=host.run('Number(PLAYERS[0].balance)+computeGain(SUBS[0].alloc,ROOM.round).gain');
+ await host.run('hostReveal()');await host.run('tickHost()');await student.run('tickStudent()');
+ assert.equal(student.run('Number(myPlayer.balance)'),expected);
+ assert.equal(student.run('ROOM.stage'),'reveal');
+ const late=await student.run("sb.from('invest_submissions').upsert({room_id:ME.roomId,player_id:ME.playerId,round:ROOM.round,alloc:{},invested:0,gain:0,end_balance:0},{onConflict:'player_id,round'})");
+ assert.ok(late.error,'Late submission denied');
+ await host.run('hostNext()');
+}
+await student.run('tickStudent()');assert.equal(student.run('ROOM.stage'),'final');
+assert.equal(student.run('ALLPLAYERS.length'),1);
+await host.run('hostRestart()');await host.run('tickHost()');await student.run('tickStudent()');
+assert.equal(student.run('myPlayer.balance'),2000000);assert.equal(student.run('ROOM.stage'),'lobby');
+assert.equal((await host.run("sb.from('invest_submissions').select('*').eq('room_id',ME.roomId).throwOnError()")).data.length,0);
+console.log(JSON.stringify({success:true,roomId:room.id,checks:['host create','student join','polling','four rounds of investments and settlement','ranking','restart','outsider read/write denied','late submission denied']}));

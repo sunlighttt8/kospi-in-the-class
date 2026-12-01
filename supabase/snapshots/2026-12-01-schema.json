@@ -1,0 +1,3358 @@
+{
+  "verifiedDate": "2026-12-01",
+  "project": "jfooezuqzskkjyfbthej",
+  "scope": "Schema metadata only; no student rows, owner hashes, rejoin PINs, or authentication secrets",
+  "columns": [
+    {
+      "type": "uuid",
+      "table": "invest_players",
+      "column": "id"
+    },
+    {
+      "type": "uuid",
+      "table": "invest_players",
+      "column": "room_id"
+    },
+    {
+      "type": "text",
+      "table": "invest_players",
+      "column": "name"
+    },
+    {
+      "type": "bigint",
+      "table": "invest_players",
+      "column": "balance"
+    },
+    {
+      "type": "timestamp with time zone",
+      "table": "invest_players",
+      "column": "created_at"
+    },
+    {
+      "type": "uuid",
+      "table": "invest_rooms",
+      "column": "id"
+    },
+    {
+      "type": "text",
+      "table": "invest_rooms",
+      "column": "code"
+    },
+    {
+      "type": "text",
+      "table": "invest_rooms",
+      "column": "stage"
+    },
+    {
+      "type": "integer",
+      "table": "invest_rooms",
+      "column": "round"
+    },
+    {
+      "type": "timestamp with time zone",
+      "table": "invest_rooms",
+      "column": "created_at"
+    },
+    {
+      "type": "timestamp with time zone",
+      "table": "invest_rooms",
+      "column": "deadline"
+    },
+    {
+      "type": "uuid",
+      "table": "invest_submissions",
+      "column": "id"
+    },
+    {
+      "type": "uuid",
+      "table": "invest_submissions",
+      "column": "room_id"
+    },
+    {
+      "type": "uuid",
+      "table": "invest_submissions",
+      "column": "player_id"
+    },
+    {
+      "type": "integer",
+      "table": "invest_submissions",
+      "column": "round"
+    },
+    {
+      "type": "jsonb",
+      "table": "invest_submissions",
+      "column": "alloc"
+    },
+    {
+      "type": "bigint",
+      "table": "invest_submissions",
+      "column": "invested"
+    },
+    {
+      "type": "bigint",
+      "table": "invest_submissions",
+      "column": "gain"
+    },
+    {
+      "type": "bigint",
+      "table": "invest_submissions",
+      "column": "end_balance"
+    },
+    {
+      "type": "timestamp with time zone",
+      "table": "invest_submissions",
+      "column": "created_at"
+    }
+  ],
+  "policies": [
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "anon"
+      ],
+      "tablename": "invest_players",
+      "permissive": "PERMISSIVE",
+      "policyname": "players_join",
+      "schemaname": "public",
+      "with_check": "((private.token_hash() IS NOT NULL) AND (balance = 2000000) AND (EXISTS ( SELECT 1\n   FROM invest_rooms r\n  WHERE ((r.id = invest_players.room_id) AND (r.stage <> 'final'::text)))))"
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "private.is_host(room_id)",
+      "roles": [
+        "anon"
+      ],
+      "tablename": "invest_players",
+      "permissive": "PERMISSIVE",
+      "policyname": "players_host_update",
+      "schemaname": "public",
+      "with_check": "private.is_host(room_id)"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(EXISTS ( SELECT 1\n   FROM invest_rooms r\n  WHERE (r.id = invest_players.room_id)))",
+      "roles": [
+        "anon"
+      ],
+      "tablename": "invest_players",
+      "permissive": "PERMISSIVE",
+      "policyname": "players_read",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "private.is_host(room_id)",
+      "roles": [
+        "anon"
+      ],
+      "tablename": "invest_submissions",
+      "permissive": "PERMISSIVE",
+      "policyname": "submissions_delete",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(private.is_host(room_id) OR (private.is_player(player_id) AND (EXISTS ( SELECT 1\n   FROM invest_rooms r\n  WHERE ((r.id = invest_submissions.room_id) AND (r.stage = 'round'::text) AND (r.round = invest_submissions.round))))))",
+      "roles": [
+        "anon"
+      ],
+      "tablename": "invest_submissions",
+      "permissive": "PERMISSIVE",
+      "policyname": "submissions_update",
+      "schemaname": "public",
+      "with_check": "(private.is_host(room_id) OR (private.is_player(player_id) AND (gain = 0) AND (end_balance = 0) AND (EXISTS ( SELECT 1\n   FROM invest_rooms r\n  WHERE ((r.id = invest_submissions.room_id) AND (r.stage = 'round'::text) AND (r.round = invest_submissions.round))))))"
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "anon"
+      ],
+      "tablename": "invest_submissions",
+      "permissive": "PERMISSIVE",
+      "policyname": "submissions_insert",
+      "schemaname": "public",
+      "with_check": "(private.is_host(room_id) OR (private.is_player(player_id) AND (gain = 0) AND (end_balance = 0) AND (EXISTS ( SELECT 1\n   FROM invest_rooms r\n  WHERE ((r.id = invest_submissions.room_id) AND (r.stage = 'round'::text) AND (r.round = invest_submissions.round))))))"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(private.is_host(room_id) OR private.is_player(player_id))",
+      "roles": [
+        "anon"
+      ],
+      "tablename": "invest_submissions",
+      "permissive": "PERMISSIVE",
+      "policyname": "submissions_read",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "private.is_host(id)",
+      "roles": [
+        "anon"
+      ],
+      "tablename": "invest_rooms",
+      "permissive": "PERMISSIVE",
+      "policyname": "rooms_update",
+      "schemaname": "public",
+      "with_check": "private.is_host(id)"
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "anon"
+      ],
+      "tablename": "invest_rooms",
+      "permissive": "PERMISSIVE",
+      "policyname": "rooms_create",
+      "schemaname": "public",
+      "with_check": "((private.token_hash() IS NOT NULL) AND (stage = 'lobby'::text) AND (round = 0))"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(private.is_host(id) OR ((private.token_hash() IS NOT NULL) AND (code = COALESCE(((current_setting('request.headers'::text, true))::jsonb ->> 'x-room-code'::text), ''::text))))",
+      "roles": [
+        "anon"
+      ],
+      "tablename": "invest_rooms",
+      "permissive": "PERMISSIVE",
+      "policyname": "rooms_read",
+      "schemaname": "public",
+      "with_check": null
+    }
+  ],
+  "functions": [
+    {
+      "name": "guard_submission",
+      "schema": "private",
+      "definition": "CREATE OR REPLACE FUNCTION private.guard_submission()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nbegin\n if TG_OP='UPDATE' and (new.room_id,new.player_id,new.round) is distinct from (old.room_id,old.player_id,old.round) then\n raise exception 'Submission identity cannot be changed'; end if;\n if not private.is_host(new.room_id) then\n  if exists(select 1 from jsonb_each(new.alloc) e where e.key not in ('hwa','life','bank','car','pharm','steel','elec','net','tech','telecom') or e.value::text !~ '^[0-9]{1,9}$') then\n   raise exception 'Invalid allocation'; end if;\n end if;\n return new;\nend $function$\n"
+    },
+    {
+      "name": "is_host",
+      "schema": "private",
+      "definition": "CREATE OR REPLACE FUNCTION private.is_host(r uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n select exists(select 1 from private.room_owners where room_id=r and token_hash=private.token_hash())\n$function$\n"
+    },
+    {
+      "name": "is_player",
+      "schema": "private",
+      "definition": "CREATE OR REPLACE FUNCTION private.is_player(p uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n select exists(select 1 from private.player_owners where player_id=p and token_hash=private.token_hash())\n$function$\n"
+    },
+    {
+      "name": "capture_owner",
+      "schema": "private",
+      "definition": "CREATE OR REPLACE FUNCTION private.capture_owner()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare t text := private.token_hash();\nbegin\n if t is null then raise exception 'A valid game session is required'; end if;\n if TG_TABLE_NAME='invest_rooms' then insert into private.room_owners values(new.id,t);\n else insert into private.player_owners values(new.id,t); end if;\n return new;\nend $function$\n"
+    },
+    {
+      "name": "token_hash",
+      "schema": "private",
+      "definition": "CREATE OR REPLACE FUNCTION private.token_hash()\n RETURNS text\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n select case when coalesce(current_setting('request.headers',true)::jsonb->>'x-game-token','') ~ '^[a-f0-9]{64}$'\n then encode(sha256(convert_to(current_setting('request.headers',true)::jsonb->>'x-game-token','UTF8')),'hex') end\n$function$\n"
+    },
+    {
+      "name": "issue_rejoin_code",
+      "schema": "public",
+      "definition": "CREATE OR REPLACE FUNCTION public.issue_rejoin_code(p_player uuid)\n RETURNS text\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$ declare v_room uuid; v_code text; begin select room_id into v_room from public.invest_players where id = p_player; if v_room is null or not private.is_host(v_room) then raise exception 'Not allowed'; end if; v_code := lpad(floor(random() * 10000)::int::text, 4, '0'); insert into private.rejoin_codes (player_id, code, tries, created_at) values (p_player, v_code, 0, now()) on conflict (player_id) do update set code = excluded.code, tries = 0, created_at = now(); return v_code; end $function$\n"
+    },
+    {
+      "name": "claim_player",
+      "schema": "public",
+      "definition": "CREATE OR REPLACE FUNCTION public.claim_player(p_room_code text, p_name text, p_code text)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$ declare v_player uuid; v_ok boolean; t text := private.token_hash(); begin if t is null then raise exception 'A valid game session is required'; end if; select p.id into v_player from public.invest_players p join public.invest_rooms r on r.id = p.room_id where r.code = upper(btrim(p_room_code)) and lower(btrim(p.name)) = lower(btrim(p_name)); if v_player is null then return null; end if; select (c.code = btrim(p_code) and c.tries < 5 and c.created_at > now() - interval '30 minutes') into v_ok from private.rejoin_codes c where c.player_id = v_player; if v_ok is not true then update private.rejoin_codes set tries = tries + 1 where player_id = v_player; return null; end if; insert into private.player_owners (player_id, token_hash) values (v_player, t) on conflict (player_id) do update set token_hash = excluded.token_hash; delete from private.rejoin_codes where player_id = v_player; return v_player; end $function$\n"
+    }
+  ],
+  "room_update_grants": [
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "code",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "deadline",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "stage",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    }
+  ],
+  "indexes": [
+    {
+      "indexdef": "CREATE UNIQUE INDEX room_owners_pkey ON private.room_owners USING btree (room_id)",
+      "indexname": "room_owners_pkey",
+      "tablename": "room_owners",
+      "schemaname": "private",
+      "tablespace": null
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX player_owners_pkey ON private.player_owners USING btree (player_id)",
+      "indexname": "player_owners_pkey",
+      "tablename": "player_owners",
+      "schemaname": "private",
+      "tablespace": null
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX rejoin_codes_pkey ON private.rejoin_codes USING btree (player_id)",
+      "indexname": "rejoin_codes_pkey",
+      "tablename": "rejoin_codes",
+      "schemaname": "private",
+      "tablespace": null
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX invest_players_pkey ON public.invest_players USING btree (id)",
+      "indexname": "invest_players_pkey",
+      "tablename": "invest_players",
+      "schemaname": "public",
+      "tablespace": null
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX invest_players_id_room_id_key ON public.invest_players USING btree (id, room_id)",
+      "indexname": "invest_players_id_room_id_key",
+      "tablename": "invest_players",
+      "schemaname": "public",
+      "tablespace": null
+    },
+    {
+      "indexdef": "CREATE INDEX invest_players_room_idx ON public.invest_players USING btree (room_id)",
+      "indexname": "invest_players_room_idx",
+      "tablename": "invest_players",
+      "schemaname": "public",
+      "tablespace": null
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX invest_players_room_name_key ON public.invest_players USING btree (room_id, lower(btrim(name)))",
+      "indexname": "invest_players_room_name_key",
+      "tablename": "invest_players",
+      "schemaname": "public",
+      "tablespace": null
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX invest_submissions_pkey ON public.invest_submissions USING btree (id)",
+      "indexname": "invest_submissions_pkey",
+      "tablename": "invest_submissions",
+      "schemaname": "public",
+      "tablespace": null
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX invest_submissions_player_id_round_key ON public.invest_submissions USING btree (player_id, round)",
+      "indexname": "invest_submissions_player_id_round_key",
+      "tablename": "invest_submissions",
+      "schemaname": "public",
+      "tablespace": null
+    },
+    {
+      "indexdef": "CREATE INDEX invest_submissions_room_idx ON public.invest_submissions USING btree (room_id, round)",
+      "indexname": "invest_submissions_room_idx",
+      "tablename": "invest_submissions",
+      "schemaname": "public",
+      "tablespace": null
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX invest_rooms_pkey ON public.invest_rooms USING btree (id)",
+      "indexname": "invest_rooms_pkey",
+      "tablename": "invest_rooms",
+      "schemaname": "public",
+      "tablespace": null
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX invest_rooms_code_key ON public.invest_rooms USING btree (code)",
+      "indexname": "invest_rooms_code_key",
+      "tablename": "invest_rooms",
+      "schemaname": "public",
+      "tablespace": null
+    }
+  ],
+  "triggers": [
+    {
+      "name": "capture_room_owner",
+      "definition": "CREATE TRIGGER capture_room_owner AFTER INSERT ON public.invest_rooms FOR EACH ROW EXECUTE FUNCTION private.capture_owner()"
+    },
+    {
+      "name": "capture_player_owner",
+      "definition": "CREATE TRIGGER capture_player_owner AFTER INSERT ON public.invest_players FOR EACH ROW EXECUTE FUNCTION private.capture_owner()"
+    },
+    {
+      "name": "guard_submission",
+      "definition": "CREATE TRIGGER guard_submission BEFORE INSERT OR UPDATE ON public.invest_submissions FOR EACH ROW EXECUTE FUNCTION private.guard_submission()"
+    }
+  ],
+  "constraints": [
+    {
+      "name": "room_owners_pkey",
+      "table": "room_owners",
+      "schema": "private",
+      "definition": "PRIMARY KEY (room_id)"
+    },
+    {
+      "name": "room_owners_room_id_fkey",
+      "table": "room_owners",
+      "schema": "private",
+      "definition": "FOREIGN KEY (room_id) REFERENCES invest_rooms(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "player_owners_pkey",
+      "table": "player_owners",
+      "schema": "private",
+      "definition": "PRIMARY KEY (player_id)"
+    },
+    {
+      "name": "player_owners_player_id_fkey",
+      "table": "player_owners",
+      "schema": "private",
+      "definition": "FOREIGN KEY (player_id) REFERENCES invest_players(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "rejoin_codes_pkey",
+      "table": "rejoin_codes",
+      "schema": "private",
+      "definition": "PRIMARY KEY (player_id)"
+    },
+    {
+      "name": "rejoin_codes_player_id_fkey",
+      "table": "rejoin_codes",
+      "schema": "private",
+      "definition": "FOREIGN KEY (player_id) REFERENCES invest_players(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "invest_players_balance_check",
+      "table": "invest_players",
+      "schema": "public",
+      "definition": "CHECK ((balance >= 0))"
+    },
+    {
+      "name": "invest_players_id_room_id_key",
+      "table": "invest_players",
+      "schema": "public",
+      "definition": "UNIQUE (id, room_id)"
+    },
+    {
+      "name": "invest_players_name_check",
+      "table": "invest_players",
+      "schema": "public",
+      "definition": "CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 14)))"
+    },
+    {
+      "name": "invest_players_pkey",
+      "table": "invest_players",
+      "schema": "public",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "invest_players_room_id_fkey",
+      "table": "invest_players",
+      "schema": "public",
+      "definition": "FOREIGN KEY (room_id) REFERENCES invest_rooms(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "invest_submissions_alloc_check",
+      "table": "invest_submissions",
+      "schema": "public",
+      "definition": "CHECK ((jsonb_typeof(alloc) = 'object'::text))"
+    },
+    {
+      "name": "invest_submissions_end_balance_check",
+      "table": "invest_submissions",
+      "schema": "public",
+      "definition": "CHECK ((end_balance >= 0))"
+    },
+    {
+      "name": "invest_submissions_invested_check",
+      "table": "invest_submissions",
+      "schema": "public",
+      "definition": "CHECK ((invested >= 0))"
+    },
+    {
+      "name": "invest_submissions_pkey",
+      "table": "invest_submissions",
+      "schema": "public",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "invest_submissions_player_id_room_id_fkey",
+      "table": "invest_submissions",
+      "schema": "public",
+      "definition": "FOREIGN KEY (player_id, room_id) REFERENCES invest_players(id, room_id) ON DELETE CASCADE"
+    },
+    {
+      "name": "invest_submissions_player_id_round_key",
+      "table": "invest_submissions",
+      "schema": "public",
+      "definition": "UNIQUE (player_id, round)"
+    },
+    {
+      "name": "invest_submissions_room_id_fkey",
+      "table": "invest_submissions",
+      "schema": "public",
+      "definition": "FOREIGN KEY (room_id) REFERENCES invest_rooms(id) ON DELETE CASCADE"
+    },
+    {
+      "name": "invest_submissions_round_check",
+      "table": "invest_submissions",
+      "schema": "public",
+      "definition": "CHECK (((round >= 1) AND (round <= 4)))"
+    },
+    {
+      "name": "invest_rooms_code_check",
+      "table": "invest_rooms",
+      "schema": "public",
+      "definition": "CHECK ((code ~ '^[A-Z2-9]{5,6}$'::text))"
+    },
+    {
+      "name": "invest_rooms_code_key",
+      "table": "invest_rooms",
+      "schema": "public",
+      "definition": "UNIQUE (code)"
+    },
+    {
+      "name": "invest_rooms_pkey",
+      "table": "invest_rooms",
+      "schema": "public",
+      "definition": "PRIMARY KEY (id)"
+    },
+    {
+      "name": "invest_rooms_round_check",
+      "table": "invest_rooms",
+      "schema": "public",
+      "definition": "CHECK (((round >= 0) AND (round <= 4)))"
+    },
+    {
+      "name": "invest_rooms_stage_check",
+      "table": "invest_rooms",
+      "schema": "public",
+      "definition": "CHECK ((stage = ANY (ARRAY['lobby'::text, 'round'::text, 'closing'::text, 'reveal'::text, 'final'::text])))"
+    }
+  ],
+  "table_grants": [
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT",
+      "with_hierarchy": "YES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "DELETE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "TRUNCATE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "TRIGGER",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT",
+      "with_hierarchy": "YES"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT",
+      "with_hierarchy": "YES"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT",
+      "with_hierarchy": "YES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "DELETE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "TRUNCATE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "TRIGGER",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT",
+      "with_hierarchy": "YES"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "DELETE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT",
+      "with_hierarchy": "YES"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "DELETE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT",
+      "with_hierarchy": "YES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "DELETE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "TRUNCATE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "TRIGGER",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT",
+      "with_hierarchy": "YES"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT",
+      "with_hierarchy": "NO"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT",
+      "with_hierarchy": "YES"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE",
+      "with_hierarchy": "NO"
+    }
+  ],
+  "column_grants": [
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "alloc",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "alloc",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "alloc",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "code",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "code",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "code",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "deadline",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "deadline",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "deadline",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "end_balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "end_balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "end_balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "gain",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "gain",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "gain",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "invested",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "invested",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "invested",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "name",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "name",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "name",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "player_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "player_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "player_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "stage",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "stage",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "anon",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "stage",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "alloc",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "alloc",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "alloc",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "code",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "code",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "code",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "deadline",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "deadline",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "deadline",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "end_balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "end_balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "end_balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "gain",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "gain",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "gain",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "invested",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "invested",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "invested",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "name",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "name",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "name",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "player_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "player_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "player_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "stage",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "stage",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "stage",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "alloc",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "alloc",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "alloc",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "alloc",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "code",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "code",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "code",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "code",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "created_at",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "deadline",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "deadline",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "deadline",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "deadline",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "end_balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "end_balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "end_balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "end_balance",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "gain",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "gain",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "gain",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "gain",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "invested",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "invested",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "invested",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "invested",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "name",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "name",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "name",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "name",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "player_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "player_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "player_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "player_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_players",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "room_id",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_submissions",
+      "column_name": "round",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "stage",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "stage",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "stage",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "table_name": "invest_rooms",
+      "column_name": "stage",
+      "is_grantable": "NO",
+      "table_schema": "public",
+      "table_catalog": "postgres",
+      "privilege_type": "UPDATE"
+    }
+  ],
+  "private_columns": [
+    {
+      "udt_name": "timestamptz",
+      "data_type": "timestamp with time zone",
+      "scope_name": null,
+      "table_name": "rejoin_codes",
+      "udt_schema": "pg_catalog",
+      "column_name": "created_at",
+      "domain_name": null,
+      "is_identity": "NO",
+      "is_nullable": "NO",
+      "udt_catalog": "postgres",
+      "is_generated": "NEVER",
+      "is_updatable": "YES",
+      "scope_schema": null,
+      "table_schema": "private",
+      "domain_schema": null,
+      "interval_type": null,
+      "numeric_scale": null,
+      "scope_catalog": null,
+      "table_catalog": "postgres",
+      "collation_name": null,
+      "column_default": "now()",
+      "domain_catalog": null,
+      "dtd_identifier": "4",
+      "identity_cycle": "NO",
+      "identity_start": null,
+      "collation_schema": null,
+      "identity_maximum": null,
+      "identity_minimum": null,
+      "ordinal_position": 4,
+      "collation_catalog": null,
+      "numeric_precision": null,
+      "character_set_name": null,
+      "datetime_precision": 6,
+      "identity_increment": null,
+      "interval_precision": null,
+      "identity_generation": null,
+      "is_self_referencing": "NO",
+      "maximum_cardinality": null,
+      "character_set_schema": null,
+      "character_set_catalog": null,
+      "generation_expression": null,
+      "character_octet_length": null,
+      "numeric_precision_radix": null,
+      "character_maximum_length": null
+    },
+    {
+      "udt_name": "uuid",
+      "data_type": "uuid",
+      "scope_name": null,
+      "table_name": "rejoin_codes",
+      "udt_schema": "pg_catalog",
+      "column_name": "player_id",
+      "domain_name": null,
+      "is_identity": "NO",
+      "is_nullable": "NO",
+      "udt_catalog": "postgres",
+      "is_generated": "NEVER",
+      "is_updatable": "YES",
+      "scope_schema": null,
+      "table_schema": "private",
+      "domain_schema": null,
+      "interval_type": null,
+      "numeric_scale": null,
+      "scope_catalog": null,
+      "table_catalog": "postgres",
+      "collation_name": null,
+      "column_default": null,
+      "domain_catalog": null,
+      "dtd_identifier": "1",
+      "identity_cycle": "NO",
+      "identity_start": null,
+      "collation_schema": null,
+      "identity_maximum": null,
+      "identity_minimum": null,
+      "ordinal_position": 1,
+      "collation_catalog": null,
+      "numeric_precision": null,
+      "character_set_name": null,
+      "datetime_precision": null,
+      "identity_increment": null,
+      "interval_precision": null,
+      "identity_generation": null,
+      "is_self_referencing": "NO",
+      "maximum_cardinality": null,
+      "character_set_schema": null,
+      "character_set_catalog": null,
+      "generation_expression": null,
+      "character_octet_length": null,
+      "numeric_precision_radix": null,
+      "character_maximum_length": null
+    },
+    {
+      "udt_name": "int4",
+      "data_type": "integer",
+      "scope_name": null,
+      "table_name": "rejoin_codes",
+      "udt_schema": "pg_catalog",
+      "column_name": "tries",
+      "domain_name": null,
+      "is_identity": "NO",
+      "is_nullable": "NO",
+      "udt_catalog": "postgres",
+      "is_generated": "NEVER",
+      "is_updatable": "YES",
+      "scope_schema": null,
+      "table_schema": "private",
+      "domain_schema": null,
+      "interval_type": null,
+      "numeric_scale": 0,
+      "scope_catalog": null,
+      "table_catalog": "postgres",
+      "collation_name": null,
+      "column_default": "0",
+      "domain_catalog": null,
+      "dtd_identifier": "3",
+      "identity_cycle": "NO",
+      "identity_start": null,
+      "collation_schema": null,
+      "identity_maximum": null,
+      "identity_minimum": null,
+      "ordinal_position": 3,
+      "collation_catalog": null,
+      "numeric_precision": 32,
+      "character_set_name": null,
+      "datetime_precision": null,
+      "identity_increment": null,
+      "interval_precision": null,
+      "identity_generation": null,
+      "is_self_referencing": "NO",
+      "maximum_cardinality": null,
+      "character_set_schema": null,
+      "character_set_catalog": null,
+      "generation_expression": null,
+      "character_octet_length": null,
+      "numeric_precision_radix": 2,
+      "character_maximum_length": null
+    },
+    {
+      "udt_name": "uuid",
+      "data_type": "uuid",
+      "scope_name": null,
+      "table_name": "room_owners",
+      "udt_schema": "pg_catalog",
+      "column_name": "room_id",
+      "domain_name": null,
+      "is_identity": "NO",
+      "is_nullable": "NO",
+      "udt_catalog": "postgres",
+      "is_generated": "NEVER",
+      "is_updatable": "YES",
+      "scope_schema": null,
+      "table_schema": "private",
+      "domain_schema": null,
+      "interval_type": null,
+      "numeric_scale": null,
+      "scope_catalog": null,
+      "table_catalog": "postgres",
+      "collation_name": null,
+      "column_default": null,
+      "domain_catalog": null,
+      "dtd_identifier": "1",
+      "identity_cycle": "NO",
+      "identity_start": null,
+      "collation_schema": null,
+      "identity_maximum": null,
+      "identity_minimum": null,
+      "ordinal_position": 1,
+      "collation_catalog": null,
+      "numeric_precision": null,
+      "character_set_name": null,
+      "datetime_precision": null,
+      "identity_increment": null,
+      "interval_precision": null,
+      "identity_generation": null,
+      "is_self_referencing": "NO",
+      "maximum_cardinality": null,
+      "character_set_schema": null,
+      "character_set_catalog": null,
+      "generation_expression": null,
+      "character_octet_length": null,
+      "numeric_precision_radix": null,
+      "character_maximum_length": null
+    },
+    {
+      "udt_name": "uuid",
+      "data_type": "uuid",
+      "scope_name": null,
+      "table_name": "player_owners",
+      "udt_schema": "pg_catalog",
+      "column_name": "player_id",
+      "domain_name": null,
+      "is_identity": "NO",
+      "is_nullable": "NO",
+      "udt_catalog": "postgres",
+      "is_generated": "NEVER",
+      "is_updatable": "YES",
+      "scope_schema": null,
+      "table_schema": "private",
+      "domain_schema": null,
+      "interval_type": null,
+      "numeric_scale": null,
+      "scope_catalog": null,
+      "table_catalog": "postgres",
+      "collation_name": null,
+      "column_default": null,
+      "domain_catalog": null,
+      "dtd_identifier": "1",
+      "identity_cycle": "NO",
+      "identity_start": null,
+      "collation_schema": null,
+      "identity_maximum": null,
+      "identity_minimum": null,
+      "ordinal_position": 1,
+      "collation_catalog": null,
+      "numeric_precision": null,
+      "character_set_name": null,
+      "datetime_precision": null,
+      "identity_increment": null,
+      "interval_precision": null,
+      "identity_generation": null,
+      "is_self_referencing": "NO",
+      "maximum_cardinality": null,
+      "character_set_schema": null,
+      "character_set_catalog": null,
+      "generation_expression": null,
+      "character_octet_length": null,
+      "numeric_precision_radix": null,
+      "character_maximum_length": null
+    },
+    {
+      "udt_name": "text",
+      "data_type": "text",
+      "scope_name": null,
+      "table_name": "room_owners",
+      "udt_schema": "pg_catalog",
+      "column_name": "token_hash",
+      "domain_name": null,
+      "is_identity": "NO",
+      "is_nullable": "NO",
+      "udt_catalog": "postgres",
+      "is_generated": "NEVER",
+      "is_updatable": "YES",
+      "scope_schema": null,
+      "table_schema": "private",
+      "domain_schema": null,
+      "interval_type": null,
+      "numeric_scale": null,
+      "scope_catalog": null,
+      "table_catalog": "postgres",
+      "collation_name": null,
+      "column_default": null,
+      "domain_catalog": null,
+      "dtd_identifier": "2",
+      "identity_cycle": "NO",
+      "identity_start": null,
+      "collation_schema": null,
+      "identity_maximum": null,
+      "identity_minimum": null,
+      "ordinal_position": 2,
+      "collation_catalog": null,
+      "numeric_precision": null,
+      "character_set_name": null,
+      "datetime_precision": null,
+      "identity_increment": null,
+      "interval_precision": null,
+      "identity_generation": null,
+      "is_self_referencing": "NO",
+      "maximum_cardinality": null,
+      "character_set_schema": null,
+      "character_set_catalog": null,
+      "generation_expression": null,
+      "character_octet_length": 1073741824,
+      "numeric_precision_radix": null,
+      "character_maximum_length": null
+    },
+    {
+      "udt_name": "text",
+      "data_type": "text",
+      "scope_name": null,
+      "table_name": "rejoin_codes",
+      "udt_schema": "pg_catalog",
+      "column_name": "code",
+      "domain_name": null,
+      "is_identity": "NO",
+      "is_nullable": "NO",
+      "udt_catalog": "postgres",
+      "is_generated": "NEVER",
+      "is_updatable": "YES",
+      "scope_schema": null,
+      "table_schema": "private",
+      "domain_schema": null,
+      "interval_type": null,
+      "numeric_scale": null,
+      "scope_catalog": null,
+      "table_catalog": "postgres",
+      "collation_name": null,
+      "column_default": null,
+      "domain_catalog": null,
+      "dtd_identifier": "2",
+      "identity_cycle": "NO",
+      "identity_start": null,
+      "collation_schema": null,
+      "identity_maximum": null,
+      "identity_minimum": null,
+      "ordinal_position": 2,
+      "collation_catalog": null,
+      "numeric_precision": null,
+      "character_set_name": null,
+      "datetime_precision": null,
+      "identity_increment": null,
+      "interval_precision": null,
+      "identity_generation": null,
+      "is_self_referencing": "NO",
+      "maximum_cardinality": null,
+      "character_set_schema": null,
+      "character_set_catalog": null,
+      "generation_expression": null,
+      "character_octet_length": 1073741824,
+      "numeric_precision_radix": null,
+      "character_maximum_length": null
+    },
+    {
+      "udt_name": "text",
+      "data_type": "text",
+      "scope_name": null,
+      "table_name": "player_owners",
+      "udt_schema": "pg_catalog",
+      "column_name": "token_hash",
+      "domain_name": null,
+      "is_identity": "NO",
+      "is_nullable": "NO",
+      "udt_catalog": "postgres",
+      "is_generated": "NEVER",
+      "is_updatable": "YES",
+      "scope_schema": null,
+      "table_schema": "private",
+      "domain_schema": null,
+      "interval_type": null,
+      "numeric_scale": null,
+      "scope_catalog": null,
+      "table_catalog": "postgres",
+      "collation_name": null,
+      "column_default": null,
+      "domain_catalog": null,
+      "dtd_identifier": "2",
+      "identity_cycle": "NO",
+      "identity_start": null,
+      "collation_schema": null,
+      "identity_maximum": null,
+      "identity_minimum": null,
+      "ordinal_position": 2,
+      "collation_catalog": null,
+      "numeric_precision": null,
+      "character_set_name": null,
+      "datetime_precision": null,
+      "identity_increment": null,
+      "interval_precision": null,
+      "identity_generation": null,
+      "is_self_referencing": "NO",
+      "maximum_cardinality": null,
+      "character_set_schema": null,
+      "character_set_catalog": null,
+      "generation_expression": null,
+      "character_octet_length": 1073741824,
+      "numeric_precision_radix": null,
+      "character_maximum_length": null
+    }
+  ]
+}

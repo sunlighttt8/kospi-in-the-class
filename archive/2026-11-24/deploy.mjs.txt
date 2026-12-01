@@ -1,0 +1,37 @@
+import fs from 'node:fs/promises';
+import vm from 'node:vm';
+import readline from 'node:readline';
+
+const rl=readline.createInterface({input:process.stdin,terminal:false});
+console.log('Ready for GitHub authentication.');
+let token=await new Promise(resolve=>rl.once('line',resolve));
+rl.close();
+token=token.trim();
+const base='https://api.github.com/repos/sunlighttt8/kospi-in-the-class';
+async function api(path,method='GET',body){
+ const response=await fetch(base+path,{method,redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+ const data=await response.json();
+ if(!response.ok)throw new Error('GitHub '+method+' '+path+': '+response.status+' '+data.message);
+ return data;
+}
+try{
+ const html=await fs.readFile(new URL('./index.html',import.meta.url),'utf8');
+ const original=await fs.readFile(new URL('./original.html',import.meta.url),'utf8');
+ const schema=await fs.readFile(new URL('./schema.sql',import.meta.url),'utf8');
+ new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+ if(html.includes('ghp_')||schema.includes('ghp_'))throw new Error('Credential pattern detected in deliverable');
+ const ref=await api('/git/ref/heads/main');
+ const parent=await api('/git/commits/'+ref.object.sha);
+ const current=await api('/contents/index.html?ref='+ref.object.sha);
+ if(Buffer.from(current.content,'base64').toString('utf8').trimEnd()!==original.trimEnd())throw new Error('Source changed; review the new version before publishing');
+ const tree=await api('/git/trees','POST',{base_tree:parent.tree.sha,tree:[{path:'index.html',mode:'100644',type:'blob',content:html},{path:'supabase/schema.sql',mode:'100644',type:'blob',content:schema}]});
+ const commit=await api('/git/commits','POST',{message:'Connect classroom game to new Supabase project with scoped data access',tree:tree.sha,parents:[ref.object.sha]});
+ const latest=await api('/git/ref/heads/main');
+ if(latest.object.sha!==ref.object.sha)throw new Error('Main branch changed during preparation; refusing to replace concurrent work');
+ await api('/git/refs/heads/main','PATCH',{sha:commit.sha,force:false});
+ const saved=await api('/contents/index.html?ref='+commit.sha);
+ if(Buffer.from(saved.content,'base64').toString('utf8')!==html)throw new Error('Published file verification failed');
+ const result={commit:commit.sha,url:commit.html_url,project:'jfooezuqzskkjyfbthej',publishedAt:new Date().toISOString()};
+ await fs.writeFile(new URL('./deployment.json',import.meta.url),JSON.stringify(result,null,2));
+ console.log(JSON.stringify(result));
+}catch(error){console.error(error.message);process.exitCode=1;}finally{token='';}
