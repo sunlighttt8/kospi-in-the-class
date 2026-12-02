@@ -26,8 +26,16 @@ try {
   await p.screenshot({ path: OUT + tag + 's01-solo-setup.png' });
   await p.fill('#soloName', '김하늘');
   await p.click('[data-act="soloBegin"]');
+  await p.waitForSelector('.nl-modal'); await p.waitForTimeout(400);
+  await p.screenshot({ path: OUT + tag + 's01b-newsletter.png' });
+  await p.click('.nl-foot .btn.line');
   await p.waitForSelector('.scrap'); await p.waitForTimeout(900);
   await p.screenshot({ path: OUT + tag + 's02-news-top.png' });
+  if (await p.locator('.np-ind button.cell').count()) {
+    await p.click('.np-ind button.cell >> nth=0'); await p.waitForSelector('.ind-sheet'); await p.waitForTimeout(300);
+    await p.screenshot({ path: OUT + tag + 's02b-indicator.png' });
+    await p.evaluate(() => history.back()); await p.waitForTimeout(300);
+  }
   await p.evaluate(() => window.scrollTo(0, 900)); await p.waitForTimeout(200);
   await p.screenshot({ path: OUT + tag + 's03-news-scrolled.png' });
   await p.evaluate(() => window.scrollTo(0, 1800)); await p.waitForTimeout(200);
@@ -37,23 +45,36 @@ try {
   await p.screenshot({ path: OUT + tag + 's04-market.png' });
   await p.click('.srow[data-arg="tech"]'); await p.waitForSelector('#sheetChart'); await p.waitForTimeout(400);
   await p.screenshot({ path: OUT + tag + 's05-sheet-top.png' });
-  await p.hover('#sheetChart', { position: { x: 60, y: 120 } }); await p.waitForTimeout(150);
+  await p.hover('#sheetChart', { position: { x: 60, y: 80 } }); await p.waitForTimeout(150);
   await p.screenshot({ path: OUT + tag + 's05b-sheet-tooltip.png' });
   await p.evaluate(() => { const s = document.querySelector('.sheet'); if (s) s.scrollTop = s.scrollHeight; }); await p.waitForTimeout(200);
   await p.screenshot({ path: OUT + tag + 's05c-sheet-bottom.png' });
-  await p.click('[data-act="orderSide"][data-arg="buy"]'); await p.waitForSelector('#ticket');
-  await p.click('[data-key="1"]'); await p.click('[data-key="2"]'); await p.waitForTimeout(150);
-  await p.screenshot({ path: OUT + tag + 's06a-keypad.png' });
+  await p.evaluate(() => { const s = document.querySelector('.sheet'); if (s) s.scrollTop = 0; });
+  await p.fill('#opQty', '12'); await p.waitForTimeout(150);
+  await p.screenshot({ path: OUT + tag + 's06a-qty.png' });
   await p.click('[data-pct="50"]'); await p.waitForTimeout(200);
   await p.screenshot({ path: OUT + tag + 's06-ticket.png' });
-  await p.click('#tkBtn'); await p.waitForTimeout(500);
-  await p.click('.srow[data-arg="hwa"]'); await p.click('[data-act="orderSide"][data-arg="buy"]'); await p.waitForSelector('#ticket'); await p.click('[data-pct="100"]'); await p.click('#tkBtn'); await p.waitForTimeout(400);
+  await p.click('#opBtn'); await p.waitForTimeout(500);
+  await p.click('.srow[data-arg="hwa"]'); await p.waitForSelector('#opQty'); await p.click('[data-pct="100"]'); await p.click('#opBtn'); await p.waitForTimeout(400);
   await p.screenshot({ path: OUT + tag + 's07-market-ordered.png' });
   await p.click('[data-act="tab"][data-arg="account"]'); await p.waitForTimeout(300);
   await p.screenshot({ path: OUT + tag + 's08-account.png' });
-  await p.click('#obBtn');                       // 장 시작하기 (속보가 있으면 먼저 속보)
-  await p.waitForTimeout(700);
-  if (await p.locator('.breaking-modal').count()) { await p.screenshot({ path: OUT + tag + 's08b-breaking.png' }); await p.click('.breaking-modal [data-act="closeOverlay"]'); await p.click('#obBtn'); }
+  // 주문 마감 → 대기 화면 → (속보가 있으면 1분 동안 고칠 기회) → 장 시작
+  async function closeAndOpen(shots) {
+    if (!(await p.locator('#obBtn[data-act="finishOrders"]').count())) { await p.click('[data-act="tab"][data-arg="market"]'); await p.waitForTimeout(200); }
+    await p.click('#obBtn');
+    if (await p.locator('[data-ask]').count()) await p.locator('[data-ask]').last().click();
+    await p.waitForSelector('.wait-card'); await p.waitForTimeout(400);
+    if (shots) await p.screenshot({ path: OUT + tag + 's08c-wait.png', fullPage: true });
+    await p.waitForFunction(() => S.room.stage !== 'round' || (OVERLAY && OVERLAY.kind === 'breaking'), null, { timeout: 10000 });
+    if (await p.locator('.breaking-modal').count()) {
+      if (shots) await p.screenshot({ path: OUT + tag + 's08b-breaking.png' });
+      await p.click('.breaking-modal [data-act="closeOverlay"]'); await p.waitForTimeout(300);
+      if (shots) await p.screenshot({ path: OUT + tag + 's08d-wait-after-breaking.png' });
+      await p.click('[data-act="soloOpenNow"]');
+    }
+  }
+  await closeAndOpen(true);
   await p.waitForTimeout(800);
   await p.screenshot({ path: OUT + tag + 's09-closing.png' });
   await p.waitForSelector('#srp', { timeout: 10000 }); await p.waitForTimeout(4200);
@@ -63,10 +84,10 @@ try {
   await p.evaluate(() => window.scrollTo(0, 820)); await p.waitForTimeout(200);
   await p.screenshot({ path: OUT + tag + 's12-result-table.png' });
   for (let r = 2; r <= 4; r++) {
-    await p.click('[data-act="soloNext"]'); await p.waitForSelector('#obBtn');
-    await p.click('[data-act="tab"][data-arg="market"]'); await p.waitForTimeout(200);
-    await p.click('#obBtn'); await p.waitForTimeout(500);
-    if (await p.locator('.breaking-modal').count()) { await p.click('.breaking-modal [data-act="closeOverlay"]'); await p.click('#obBtn'); }
+    await p.click('[data-act="soloNext"]');
+    await p.waitForSelector('.nl-modal'); await p.click('.nl-foot .btn.line');
+    if (r === 2) { await p.click('[data-act="tab"][data-arg="market"]'); await p.waitForTimeout(300); await p.screenshot({ path: OUT + tag + 's12b-market-holdings.png', fullPage: true }); }
+    await closeAndOpen(false);
     await p.waitForSelector('#srp', { timeout: 10000 }); await p.click('[data-act="skipReplay"]'); await p.waitForTimeout(400);
   }
   await p.click('[data-act="soloNext"]'); await p.waitForTimeout(900);
@@ -83,6 +104,11 @@ try {
   await h.screenshot({ path: OUT + tag + 'h02-lobby.png' });
   await h.click('[data-act="hostStartGame"]'); await h.waitForTimeout(1200);
   await h.screenshot({ path: OUT + tag + 'h03-round-paper.png' });
+  if (await h.locator('.np-ind button.cell').count()) {
+    await h.click('.np-ind button.cell >> nth=1'); await h.waitForSelector('.ind-wrap'); await h.waitForTimeout(300);
+    await h.screenshot({ path: OUT + tag + 'h03e-indicator.png' });
+    await h.click('.ind-wrap .ind-x');
+  }
   await h.screenshot({ path: OUT + tag + 'h03b-round-paper-full.png', fullPage: true });
   await h.click('[data-act="hostQR"]'); await h.waitForTimeout(400);
   await h.screenshot({ path: OUT + tag + 'h03c-qr-modal.png' });

@@ -22,6 +22,13 @@ window.addEventListener('hashchange', () => {
   if (!S.role && !S.mode && location.hash.startsWith('#/play')) { S.role = 'student'; render(); }
 });
 
+/* 신문의 시장 지표 칸 → 설명 (학생은 아래에서 올라오는 창, 진행자는 가운데 큰 창) */
+ACT.indicator = arg => {
+  const [r, i] = String(arg).split('|').map(Number), html = PAPER.indicatorSheet(LV, r, i); if (!html) return;
+  if (S.role === 'host') openOverlay(`<div class="ind-wrap"><button class="sheet-x ind-x" data-act="closeOverlay" aria-label="닫기">×</button>${html}<button class="btn primary lg block mt-l" data-act="closeOverlay">닫기</button></div>`, { center: true, kind: 'indicator', back: true });
+  else openOverlay(`<div class="ind-pad">${html}</div>`, { title: '시장 지표 알아보기', kind: 'indicator', back: true });
+};
+
 /* ---------- 첫 화면 ---------- */
 let HERO = null;
 function renderLanding(app) {

@@ -62,14 +62,14 @@ ACT.rejoin = async () => {
 };
 function enterStudent(room, player) {
   Object.assign(S, { role: 'student', mode: 'live', roomId: room.id, roomCode: room.code, playerId: player.id, name: player.name, room, me: player, mySub: null, hist: [], allPlayers: [], targetRound: -1, autoRound: -1, tab: 'news' });
-  useRoomCode(room.code); S.brkSeen = LS.get(brkKey()) || {};
+  useRoomCode(room.code); S.brkSeen = LS.get(brkKey()) || {}; checkFeatures();
   SOUND.setRole('student'); applyTheme('student');
   saveStu(); location.hash = '#/play'; lastRoomSig = ''; lastSig = ''; startPolling(); render();
 }
 function resumeStudent(s, announce) {
   if (!s || !s.playerId) return render();
   Object.assign(S, { role: 'student', mode: 'live', roomId: s.roomId, roomCode: s.roomCode, playerId: s.playerId, name: s.name, room: null, me: null, mySub: null, hist: [], allPlayers: [], targetRound: -1, autoRound: -1 });
-  ROOM_CODE_HDR = s.roomCode; useRoomCode(s.roomCode); S.brkSeen = LS.get(brkKey()) || SS.get(brkKey()) || {};
+  ROOM_CODE_HDR = s.roomCode; useRoomCode(s.roomCode); S.brkSeen = LS.get(brkKey()) || SS.get(brkKey()) || {}; checkFeatures();
   SOUND.setRole('student'); applyTheme('student');
   saveStu(); location.hash = '#/play'; lastRoomSig = ''; lastSig = ''; startPolling(); render();
   if (announce) toast(`${s.name} 님으로 이어서 들어왔어요`, 2600);
@@ -83,7 +83,9 @@ ACT.studentLeave = async () => {
   stopPolling(); LS.del(SK_STU); Object.assign(S, { playerId: null, mode: null, role: null, room: null, me: null }); location.hash = '#/'; render();
 };
 
-/* ---------- 주문 상태 ---------- */
+/* ---------- 주문 상태 ----------
+   · 고른 주문은 이 기기에 담아 두고(초안), [주문 마감]을 누를 때 서버에 접수돼요.
+   · 마감 뒤 [주문 고치기]로 다시 고칠 수 있고, 시간이 끝나거나 선생님이 마감하면 담아 둔 주문이 자동으로 접수돼요. */
 function initTarget() {
   const r = S.room.round;
   if (S.targetRound === r) return;
@@ -91,12 +93,12 @@ function initTarget() {
   const draft = LS.get(draftKey(r));
   const base = draft || (S.mySub && S.mySub.round === r ? S.mySub.alloc : L.holdings);
   S.target = EN.fitAlloc(base, r, myBalance()); S.targetRound = r;
-  if (S.mode === 'live' && draft && !EN.sameAlloc(draft, committedAlloc())) setTimeout(() => sendOrders(false, true), 400);
 }
 const committedAlloc = () => (S.mySub && S.room && S.mySub.round === S.room.round) ? EN.sanitizeAlloc(S.mySub.alloc) : (S.holdings || {});
 function pendingOrders() { return S.room && S.room.stage === 'round' && S.targetRound === S.room.round && !EN.sameAlloc(S.target, committedAlloc()); }
 const cashAfter = () => myBalance() - EN.costOf(S.target, S.room.round);
-const isDone = () => !!(S.room && LS.get(doneKey(S.room.round))) && !pendingOrders();
+/* 주문 마감 상태: 이번 라운드 주문이 접수됐고, 고치는 중이 아니며, 담아 둔 변경이 없을 때 */
+const isDone = () => !!(S.room && S.room.stage === 'round' && S.mySub && S.mySub.round === S.room.round && S.targetRound === S.room.round && !LS.get(editKey(S.room.round)) && !pendingOrders());
 let sendAgain = false;
 async function sendOrders(auto, quiet) {
   if (!S.room || S.room.stage !== 'round') return false;
@@ -111,13 +113,13 @@ async function sendOrders(auto, quiet) {
   }
   S.sending = false;
   if (!ok) {
-    if (last && last.code === '42501') toast(S.room.stage === 'round' ? '이 이름은 다른 기기에서 쓰고 있어요. 선생님께 다시 들어오기 QR을 받아 주세요.' : '주문이 마감되어 보내지 못했어요', 4000);
-    else if (auto) { S.autoRound = -1; toast('자동 주문 다시 시도 중…', 1500); }
-    else toast('주문을 보내지 못했어요. 연결되면 자동으로 다시 보낼게요.', 3500);
+    if (last && last.code === '42501') toast(S.room.stage === 'round' ? '이 이름은 다른 기기에서 쓰고 있어요. 선생님께 다시 들어오기 QR을 받아 주세요.' : '주문이 이미 마감되어 접수하지 못했어요', 4000);
+    else if (auto) { S.autoRound = -1; toast('담아 둔 주문을 다시 보내는 중…', 1500); }
+    else toast('주문을 접수하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.', 3500);
     updOrderUI(); return false;
   }
   S.mySub = { round: r, alloc, invested: spent, gain: 0, end_balance: 0 }; S.lastSentAt = Date.now(); LS.del(draftKey(r));
-  if (auto && !quiet) toast('시간이 끝나서 담아 둔 주문을 자동으로 보냈어요', 3500);
+  if (auto) { LS.del(editKey(r)); if (!quiet) toast('시간이 끝나서 담아 둔 주문을 자동으로 접수했어요', 3500); }
   if (sendAgain) { sendAgain = false; if (!EN.sameAlloc(S.target, alloc)) return sendOrders(auto, true); }
   updOrderUI(); return true;
 }
@@ -128,7 +130,7 @@ function setTarget(k, qty, how) {
   const maxQ = Math.floor((myBalance() - others) / p);
   if (qty > maxQ) { qty = Math.max(0, maxQ); if (how !== 'silent') toast('예수금(현금)이 부족해 가능한 만큼만 담았어요', 1800); }
   const t = { ...S.target }; if (qty > 0) t[k] = qty; else delete t[k];
-  S.target = t; LS.set(draftKey(r), EN.sanitizeAlloc(t)); LS.del(doneKey(r));
+  S.target = t; LS.set(draftKey(r), EN.sanitizeAlloc(t));
 }
 
 /* ---------- 학생 화면 ---------- */
@@ -150,7 +152,8 @@ function renderStudent(app) {
   else if (R.stage === 'reveal') body = stuReveal();
   else if (R.stage === 'final') body = stuFinal();
   const leave = S.mode === 'solo' ? '' : `<div class="center mt-l"><button class="link" data-act="studentLeave">이 기기에서 게임 나가기</button></div>`;
-  app.innerHTML = topbar(right, { narrow: true, home: 'noop', title: head.title, sub: head.sub, markSize: 30 }) + `<main class="page ${inRound ? '' : 'free'}">${body}${leave}</main>` + (inRound ? orderBar() : '');
+  const bar = inRound && !isDone();
+  app.innerHTML = topbar(right, { narrow: true, home: 'noop', title: head.title, sub: head.sub, markSize: 30 }) + `<main class="page ${bar ? '' : 'free'}">${body}${leave}</main>` + (bar ? orderBar() : '');
   afterStudentRender();
 }
 function afterStudentRender() {
@@ -160,13 +163,15 @@ function afterStudentRender() {
   if (S.room && S.room.stage === 'reveal') mountStudentReplay();
   if (S.room && S.room.stage === 'final') { const cv = $('curve'); if (cv) drawCurve(cv); }
   if (S.room && S.room.stage === 'round') updOrderUI();
+  runTipTimer(!!(S.room && S.room.stage === 'round' && isDone()));
+  if (S.room && S.room.stage === 'round') setTimeout(maybeNewsletter, 350);
 }
 function stuLobby() {
   const me = BRAND.avatarOf(S.playerId);
   return `<section class="card wait"><div class="me-av">${BRAND.avatar(S.playerId, 84)}<span class="ok-dot">${BRAND.ICON.check(16)}</span></div><h2>${esc(S.name)} 님, 입장했어요</h2><p class="muted t15 mt-s">선생님 화면에 <b>${esc(me.a.name)}</b> 얼굴로 나와요. 선생님이 시작하면 화면이 저절로 넘어가요<span class="dots"></span></p>
       <div class="row mt-m wrap" style="justify-content:center">${levelChip(S.level)}${EN.products.length ? '<span class="chip sky">ETF·채권 포함</span>' : ''}<span class="chip">시작 자산 ${won(START)}</span></div></section>
     <section class="card"><div class="card-h"><h3>게임 규칙</h3></div>${rulesHtml()}</section>
-    <section class="card"><div class="card-h"><h3>투자할 회사 10곳</h3></div>
+    <section class="card"><div class="card-h"><h3>주식 · 투자할 회사 10곳</h3></div>
       ${COMPANIES.map(c => `<div class="co-row">${logo(c.k, 40)}<div class="grow"><div class="nm">${c.name}</div><div class="sub">${esc(S.level === 'E' ? c.easy : c.sector)}</div></div><div class="px num">${won(MK.price(c.k, 1))}</div></div>`).join('')}</section>
     ${EN.products.length ? `<section class="card"><div class="card-h"><h3>ETF · 채권 ${EN.products.length}종목</h3><span class="chip sky">이번 게임에 포함</span></div>
       ${assetsOf(EN.products).map(c => `<div class="co-row">${logo(c.k, 40)}<div class="grow"><div class="nm">${c.name}</div><div class="sub">${esc(c.easy)}</div></div><div class="px num">${won(MK.price(c.k, 1))}</div></div>`).join('')}</section>` : ''}
@@ -175,16 +180,18 @@ function stuLobby() {
 function rulesHtml() {
   return `<ol class="rules">
     <li>라운드마다 코스피일보 기사를 읽고, 오를 것 같은 회사의 주식을 사요.</li>
-    <li>주문은 지금 가격으로 들어가요. 주문이 마감되면 한 달 동안의 주가 변화가 펼쳐져요.</li>
+    <li>종목을 눌러 매수·매도를 담고, 다 골랐으면 <b>주문 마감</b>을 눌러요. 주문은 지금 가격으로 들어가요.</li>
+    <li>모두 마감하거나 시간이 끝나면 한 달 동안의 주가 변화가 펼쳐져요. 마감하지 않아도 담아 둔 주문은 자동으로 접수돼요.</li>
     <li>산 주식은 다음 라운드에도 그대로 가지고 있어요. 팔고 싶으면 매도해요.</li>
-    <li>마감 1분 전에 속보가 뜰 수 있어요. 마감 전까지는 주문을 몇 번이든 고칠 수 있어요.</li>
+    <li>마감 1분 전에 속보가 뜰 수 있어요. 마감한 뒤에도 <b>주문 고치기</b>로 바꿀 수 있어요.</li>
     ${EN.products.length ? '<li>회사 주식 말고 ETF·채권도 같은 방법으로 사고팔 수 있어요. 레버리지·인버스는 하루 등락을 배수로 따라가요.</li>' : ''}
     <li>${NROUNDS}라운드가 끝났을 때 총자산이 많은 순서로 순위를 매겨요.</li></ol>`;
 }
 
-/* ---------- 라운드: 뉴스 · 종목 · 내 계좌 ---------- */
+/* ---------- 라운드: 뉴스 · 종목 · 내 계좌 (주문 마감 뒤에는 대기 화면) ---------- */
 function stuRound() {
   initTarget();
+  if (isDone()) return stuWait();
   const r = S.room.round, orders = EN.orders(S.holdings, S.target, r);
   const tab = (t, label, extra = '') => `<button role="tab" aria-selected="${S.tab === t}" class="${S.tab === t ? 'on' : ''}" data-act="tab" data-arg="${t}">${label}${extra}</button>`;
   const tabs = `<div class="tabs-wrap"><nav class="tabs" role="tablist">${tab('news', '뉴스')}${tab('market', '종목')}${tab('account', '내 계좌', `<span class="dot ${orders.length ? '' : 'hidden'}" id="ordDot">${orders.length || ''}</span>`)}</nav></div>`;
@@ -192,35 +199,52 @@ function stuRound() {
   if (S.tab === 'news') pane = PAPER.scrapbook(LV, r, { interactive: true, breaking: !!S.brkSeen[r] });
   else if (S.tab === 'market') pane = marketPane(r);
   else pane = accountPane(r);
-  return tabs + pane;
+  return tabs + editingNote(r) + pane;
 }
-function doneCard() {
-  if (!isDone()) return '';
-  return `<div class="done-card" id="doneCard"><span class="ic">${BRAND.ICON.check(24)}</span><div class="grow"><b>주문을 마쳤어요</b><span>${S.mode === 'solo' ? '장을 시작하면 한 달이 지나가요.' : '선생님이 장을 열 때까지 기다려요. 마감 전에는 언제든 고칠 수 있어요.'}</span></div></div>`;
+/* 마감한 주문을 고치는 중이면 알려 줌 */
+function editingNote(r) {
+  if (!(S.mySub && S.mySub.round === r && LS.get(editKey(r)))) return '';
+  return `<div class="edit-note">${BRAND.ICON.info(16)}<span>마감한 주문을 고치는 중이에요. 다 고쳤으면 <b>주문 마감</b>을 다시 눌러 주세요.</span></div>`;
 }
 function rateLine(r) {   // 이번 라운드 기준금리 (뉴스 상단 지표)
   const m = ((LV.ROUNDS[r] || {}).macro || []).find(x => x[0] === '기준금리'); return m ? { v: m[1], d: m[2] } : null;
 }
-function marketPane(r) {
-  const idx = MK.index.pre(r), iv = idx[idx.length - 1].c, ip = idx[idx.length - 2].c;
-  const row = c => {
-    const p = MK.price(c.k, r), dc = MK.dayChange(c.k, r), h = S.holdings[c.k] || 0;
-    return `<button class="srow" data-act="stock" data-arg="${c.k}" aria-label="${c.name} 상세 보기">
+/* 종목 묶음: 주식(개별 회사) · ETF(지수·레버리지·인버스) · 채권 */
+const GROUPS = { stock: { label: '주식', sub: '개별 회사' }, etf: { label: 'ETF', sub: '지수를 따라가는 상품' }, bond: { label: '채권', sub: '나라에 빌려준 돈' } };
+function groupKeys(g) { return EN.KEYS.filter(k => groupOf(k) === g); }
+function stockRow(c, r) {
+  const p = MK.price(c.k, r), dc = MK.dayChange(c.k, r), h = S.holdings[c.k] || 0, risky = RISKY[c.k];
+  return `<button class="srow ${h ? 'held' : ''}" data-act="stock" data-arg="${c.k}" aria-label="${c.name} 상세 보기">
       ${logo(c.k, 42)}
-      <div class="grow" style="min-width:0"><div class="nm">${c.name}<span id="ob-${c.k}"></span></div><div class="sub">${h ? `<span class="hold">보유 ${fmt(h)}주</span> · ` : ''}${esc(c.sector)}</div></div>
+      <div class="grow" style="min-width:0"><div class="nm">${c.name}${risky ? '<span class="risk-tag">고위험</span>' : ''}<span id="ob-${c.k}"></span></div><div class="sub">${h ? `<span class="hold">보유 ${fmt(h)}주</span>` : esc(c.sector)}</div></div>
       <canvas data-spark="${c.k}|${r}" width="56" height="28" aria-hidden="true"></canvas>
       <div class="px"><b class="num">${fmt(p)}</b><span class="${cls(dc.diff)} num">${pct(dc.pct)}</span></div></button>`;
-  };
-  const rows = COMPANIES.map(row).join(''), prods = assetsOf(EN.products), rt = rateLine(r);
-  const prodHtml = prods.length ? `<div class="list-h"><span>ETF · 채권 ${prods.length}개</span><span>현재가 · 전일 대비</span></div>
-    <div class="stock-list prods">${prods.map(row).join('')}</div>
-    <div class="rate-note">${rt ? `<b>기준금리 ${esc(rt.v)}</b> <span class="faint">${esc(rt.d)}</span> · ` : ''}금리가 오르면 채권값은 내리고, 내리면 올라요. 레버리지·인버스는 <b>하루</b> 등락을 배수로 따라가요.</div>` : '';
-  return `${doneCard()}<section class="card idx-card"><div><small>KITC 종합지수 · 장 시작 전</small><div class="row" style="gap:8px;align-items:baseline"><b class="num">${iv.toFixed(2)}</b>${chgHtml(iv - ip, (iv / ip - 1) * 100, { noDiff: true })}</div></div><canvas id="idxSpark" aria-hidden="true"></canvas></section>
-    <div class="list-h"><span>종목 ${COMPANIES.length}개</span><span>현재가 · 전일 대비</span></div>
-    <div class="stock-list">${rows}</div>
-    ${prodHtml}
-    <p class="hint center">종목을 누르면 차트와 주문 화면이 열려요. 주문은 현재가로 접수돼요.</p>`;
 }
+/* 내 종목: 지금 가진 종목을 맨 위에 */
+function myStocksCard(r) {
+  const keys = EN.KEYS.filter(k => (S.holdings[k] || 0) > 0); if (!keys.length) return '';
+  const total = keys.reduce((s, k) => s + S.holdings[k] * MK.price(k, r), 0);
+  const rows = keys.map(k => {
+    const c = coOf(k), q = S.holdings[k], p = MK.price(k, r), ps = S.ledger && S.ledger.pos[k], plp = ps ? (p / ps.avg - 1) * 100 : 0;
+    return `<button class="mrow" data-act="stock" data-arg="${k}" aria-label="${c.name} 상세 보기">${logo(k, 34)}<div class="grow"><b>${c.name}</b><span class="num">${fmt(q)}주 · ${won(q * p)}</span></div><div class="r"><span class="num ${cls(plp)}">${ps ? pct(plp) : ''}</span><span id="mb-${k}"></span></div></button>`;
+  }).join('');
+  return `<section class="card my-stocks"><div class="card-h"><h3>내 종목 <span class="cnt">${keys.length}</span></h3><span class="num t14 b">평가 ${won(total)}</span></div>${rows}</section>`;
+}
+function marketPane(r) {
+  const idx = MK.index.pre(r), iv = idx[idx.length - 1].c, ip = idx[idx.length - 2].c;
+  const hasP = EN.products.length > 0, g = hasP && GROUPS[S.mgroup] ? S.mgroup : 'stock';
+  const seg = hasP ? `<div class="mgroup" role="tablist" aria-label="종목 묶음">${Object.keys(GROUPS).filter(x => groupKeys(x).length).map(x => `<button role="tab" aria-selected="${g === x}" class="${g === x ? 'on' : ''}" data-act="mgroup" data-arg="${x}"><b>${GROUPS[x].label}</b><span>${groupKeys(x).length}</span><i id="gd-${x}" class="gdot" aria-hidden="true"></i></button>`).join('')}</div>` : '';
+  const rt = rateLine(r);
+  const intro = g === 'etf' ? `<div class="g-intro"><b>ETF는 여러 회사를 한 바구니에 담은 상품이에요.</b> 지수ETF는 KITC 지수를 그대로 따라가고, <span class="risk-tag">고위험</span> 레버리지·인버스는 지수의 <b>하루</b> 등락을 2배, 반대로 따라가요.</div>`
+    : g === 'bond' ? `<div class="g-intro"><b>채권은 나라에 돈을 빌려주고 이자를 받는 약속이에요.</b> 금리가 오르면 이미 있는 채권값은 내리고, 금리가 내리면 올라요.${rt ? ` <span class="rate-chip">기준금리 <b>${esc(rt.v)}</b> ${esc(rt.d)}</span>` : ''}</div>` : '';
+  const list = assetsOf(groupKeys(g));
+  return `${myStocksCard(r)}<section class="card idx-card"><div><small>KITC 종합지수 · 장 시작 전</small><div class="row" style="gap:8px;align-items:baseline"><b class="num">${iv.toFixed(2)}</b>${chgHtml(iv - ip, (iv / ip - 1) * 100, { noDiff: true })}</div></div><canvas id="idxSpark" aria-hidden="true"></canvas></section>
+    ${seg}${intro}
+    <div class="list-h"><span>${hasP ? `${GROUPS[g].label} · ${GROUPS[g].sub}` : `종목 ${list.length}개`}</span><span>현재가 · 전일 대비</span></div>
+    <div class="stock-list">${list.map(c => stockRow(c, r)).join('')}</div>
+    <p class="hint center">종목을 누르면 차트와 주문 칸이 열려요. 다 골랐으면 아래 <b>주문 마감</b>을 눌러요.</p>`;
+}
+ACT.mgroup = g => { S.mgroup = g; render(); };
 function accountPane(r) {
   const bal = myBalance(), hv = EN.costOf(S.holdings, r), cash = bal - hv, ret = (bal / START - 1) * 100;
   const orders = EN.orders(S.holdings, S.target, r), afterCash = cashAfter();
@@ -231,150 +255,228 @@ function accountPane(r) {
     const ps = S.ledger.pos[k], p = MK.price(k, r), pl = ps.qty * (p - ps.avg), plp = (p / ps.avg - 1) * 100;
     return `<div class="hrow">${logo(k, 38)}<div class="grow"><div class="b t15">${coOf(k).name}</div><div class="faint t13 num">${fmt(ps.qty)}주 · 평균 ${fmt(ps.avg)}원</div></div><div class="r"><div class="b num">${won(ps.qty * p)}</div><div class="t13 num ${cls(pl)}" style="font-weight:800">${signedWon(Math.round(pl))} (${pct(plp)})</div></div></div>`;
   }).join('');
-  const status = pendingOrders() ? '<span class="chip apricot">보내는 중</span>' : isDone() ? '<span class="chip mint">주문 완료</span>' : (S.mySub && S.mySub.round === r && orders.length ? '<span class="chip mint">접수됨</span>' : '');
-  return `${doneCard()}<section class="card acct"><div class="k">${esc(S.name || '')} 님의 총자산 · ${r}라운드 시작 기준</div><div class="v num">${won(bal)}</div><div class="d ${cls(ret)} num">${arw(ret)} ${pct(ret)} <span class="faint" style="font-weight:600">시작 자산 대비</span></div>
+  const status = orders.length ? '<span class="chip apricot">마감 전 · 담아 둔 주문</span>' : '';
+  return `<section class="card acct"><div class="k">${esc(S.name || '')} 님의 총자산 · ${r}라운드 시작 기준</div><div class="v num">${won(bal)}</div><div class="d ${cls(ret)} num">${arw(ret)} ${pct(ret)} <span class="faint" style="font-weight:600">시작 자산 대비</span></div>
       <div class="split"><div><small>주식 평가</small><b class="num">${won(hv)}</b></div><div><small>예수금(현금)</small><b class="num">${won(cash)}</b></div></div>
       <div class="mixbar" aria-label="주문 후 비중">${mix}</div><div class="mix-legend">${legend}</div></section>
     <section class="card"><div class="card-h"><h3>이번 라운드 주문</h3>${status}</div>
       ${orders.length ? orders.map(o => `<div class="orow">${logo(o.k, 38)}<div class="grow"><div class="b t15">${coOf(o.k).name}</div><div class="t13 num muted"><span class="tag ${o.side}">${o.side === 'buy' ? '매수' : '매도'}</span> ${fmt(o.qty)}주 × ${fmt(MK.price(o.k, r))}원</div></div><b class="num t15">${won(o.amount)}</b><button class="x-btn" data-act="cancelOrder" data-arg="${o.k}" aria-label="${coOf(o.k).name} 주문 취소">×</button></div>`).join('')
-      : `<p class="empty">${Object.keys(S.holdings).length ? '주문하지 않으면 지금 가진 주식을 그대로 들고 가요.' : '아직 주문이 없어요. 종목 탭에서 사고 싶은 회사를 골라 보세요.'}</p>`}</section>
-    <section class="card"><div class="card-h"><h3>보유 종목</h3><span class="faint t13">${r > 1 ? '지난 라운드에서 이어짐' : ''}</span></div>${hold || '<p class="empty">아직 가진 주식이 없어요.</p>'}</section>`;
+      : `<p class="empty">${Object.keys(S.holdings).length ? '주문하지 않으면 지금 가진 종목을 그대로 들고 가요.' : '아직 주문이 없어요. 종목 탭에서 사고 싶은 종목을 골라 보세요.'}</p>`}</section>
+    <section class="card"><div class="card-h"><h3>보유 종목</h3><span class="faint t13">${r > 1 ? '지난 라운드에서 이어짐' : ''}</span></div>${hold || '<p class="empty">아직 가진 종목이 없어요.</p>'}</section>`;
 }
+/* 아래 주문 막대: 뉴스 탭은 [종목 보러 가기], 종목·내 계좌 탭은 [전체 매도] [주문 마감] */
 function orderBar() {
   return `<div class="actionbar" id="orderbar"><div class="in">
     <div class="sum"><span id="obLeft">주문 없음</span><span>예수금 <b class="num" id="obCash">${won(myBalance())}</b></span></div>
-    <div class="btns" id="obBtns"><button class="btn primary block lg" id="obBtn"></button></div></div></div>`;
+    <div class="btns" id="obBtns"><button class="btn line lg" id="obSell" data-act="sellAll">전체 매도</button><button class="btn primary lg grow" id="obBtn" data-act="finishOrders">주문 마감</button></div></div></div>`;
 }
-function setBtn(b, cls, text, act, arg, disabled) { b.className = 'btn block lg ' + cls; b.textContent = text; b.disabled = !!disabled; b.dataset.act = act || 'noop'; if (arg != null) b.dataset.arg = arg; else delete b.dataset.arg; }
 function updOrderUI() {
   if (!S.room || S.room.stage !== 'round' || S.targetRound !== S.room.round) return;
   const r = S.room.round, orders = EN.orders(S.holdings, S.target, r);
   const buy = orders.filter(o => o.side === 'buy').reduce((s, o) => s + o.amount, 0), sell = orders.filter(o => o.side === 'sell').reduce((s, o) => s + o.amount, 0);
-  const L = $('obLeft'), C = $('obCash'), B = $('obBtn'), D = $('ordDot'), wrap = $('obBtns');
-  if (L) L.innerHTML = orders.length ? `주문 <b>${orders.length}건</b> · 매수 <b class="up num">${fmt(buy)}</b> · 매도 <b class="down num">${fmt(sell)}</b>` : (Object.keys(S.holdings).length ? '가진 주식 그대로 유지' : '주문 없음');
+  const L = $('obLeft'), C = $('obCash'), B = $('obBtn'), X = $('obSell'), D = $('ordDot');
+  // 건수는 [주문 마감 · N건] 버튼에 있으니 여기는 금액만
+  if (L) L.innerHTML = orders.length ? [buy ? `매수 <b class="up num">${fmt(buy)}</b>` : '', sell ? `매도 <b class="down num">${fmt(sell)}</b>` : ''].filter(Boolean).join(' · ') : (Object.keys(S.holdings).length ? '가진 종목 그대로 유지' : '주문 없음');
   if (C) C.textContent = won(cashAfter());
   if (D) { D.textContent = orders.length || ''; D.classList.toggle('hidden', !orders.length); }
   const bar = $('orderbar'); if (bar) bar.classList.toggle('compact', S.tab === 'news');
-  if (B && wrap) {
-    if (S.tab === 'news') setBtn(B, 'primary', '종목 보러 가기', 'tab', 'market');
-    else if (S.sending) setBtn(B, 'primary', '주문 보내는 중…', 'noop', null, true);
-    else if (S.mode === 'live' && pendingOrders()) setBtn(B, 'buy', '보내지 못한 주문 다시 보내기', 'sendNow');
-    else if (S.mode === 'solo') setBtn(B, 'primary', '주문 마감하고 장 시작', 'soloOpen');
-    else if (isDone()) { setBtn(B, 'line', '주문 고치기', 'editOrders'); }
-    else setBtn(B, 'primary', orders.length ? `주문 ${orders.length}건으로 완료` : (Object.keys(S.holdings).length ? '이대로 주문 완료' : '주문 없이 완료'), 'finishOrders');
+  if (X) { X.hidden = S.tab === 'news'; X.disabled = S.sending || !Object.keys(S.target).length; }
+  if (B) {
+    if (S.tab === 'news') { B.textContent = '종목 보러 가기'; B.dataset.act = 'tab'; B.dataset.arg = 'market'; B.disabled = false; B.className = 'btn primary lg grow'; }
+    else { B.dataset.act = 'finishOrders'; delete B.dataset.arg; B.disabled = !!S.sending; B.className = 'btn primary lg grow'; B.textContent = S.sending ? '접수하는 중…' : (orders.length ? `주문 마감 · ${orders.length}건` : '주문 마감'); }
   }
+  // 묶음 탭 점: 그 묶음에 담아 둔 주문(주황)이나 가진 종목(초록)이 있으면 표시
+  Object.keys(GROUPS).forEach(g => {
+    const e = $('gd-' + g); if (!e) return;
+    const ks = groupKeys(g), ord = ks.some(k => orders.some(o => o.k === k)), hold = ks.some(k => (S.holdings[k] || 0) > 0);
+    e.className = 'gdot' + (ord ? ' g-ord' : hold ? ' g-hold' : '');
+    e.closest('button').setAttribute('aria-label', GROUPS[g].label + (ord ? ' · 담아 둔 주문 있음' : hold ? ' · 가진 종목 있음' : ''));
+  });
   EN.KEYS.forEach(k => {
-    const e = $('ob-' + k); if (!e) return; const o = orders.find(x => x.k === k);
-    e.innerHTML = o ? `<span class="ord ${o.side}">${o.side === 'buy' ? '매수' : '매도'} ${fmt(o.qty)}</span>` : '';
+    const o = orders.find(x => x.k === k), html = o ? `<span class="ord ${o.side}">${o.side === 'buy' ? '매수' : '매도'} ${fmt(o.qty)}</span>` : '';
+    const e = $('ob-' + k); if (e) e.innerHTML = html;
+    const m = $('mb-' + k); if (m) m.innerHTML = html;
   });
 }
 ACT.tab = t => { S.tab = t; render(); window.scrollTo(0, 0); };
 ACT.sendNow = () => sendOrders(false);
+/* 전체 매도: 가진 종목을 모두 팔고 담아 둔 매수도 지움 (마감 전까지는 되돌릴 수 있음) */
+ACT.sellAll = async () => {
+  if (!S.room || S.room.stage !== 'round') return;
+  const held = Object.keys(S.holdings).length, buys = EN.orders(S.holdings, S.target, S.room.round).filter(o => o.side === 'buy').length;
+  if (!held && !buys) return toast('팔 종목이 없어요');
+  const ok = await ask('전체 매도할까요?', `${held ? '가진 종목을 <b>모두 판다</b>는 주문을 담아요.' : ''}${buys ? ' 담아 둔 매수 주문도 지워요.' : ''}<br><span class="faint">주문 마감을 누르기 전까지는 다시 고칠 수 있어요.</span>`, [{ label: '취소', value: false, style: 'line' }, { label: '전체 매도', value: true, style: 'sell' }]);
+  if (!ok) return;
+  S.target = {}; LS.set(draftKey(S.room.round), {}); vibrate(30);
+  toast(held ? '가진 종목을 모두 파는 주문을 담았어요' : '담아 둔 매수 주문을 지웠어요');
+  render();
+};
 ACT.finishOrders = async () => {
   if (!S.room || S.room.stage !== 'round') return;
   const r = S.room.round, orders = EN.orders(S.holdings, S.target, r);
   if (!orders.length && !Object.keys(S.holdings).length) {
-    const ok = await ask('주문 없이 마칠까요?', '이번 라운드는 주식을 사지 않고 현금 200만원을 그대로 들고 가요.', [{ label: '종목 더 보기', value: false, style: 'line' }, { label: '주문 없이 완료', value: true, style: 'primary' }]);
+    const ok = await ask('주문 없이 마감할까요?', `이번 라운드는 종목을 사지 않고 현금 ${won(myBalance())}을 그대로 들고 가요.`, [{ label: '종목 더 보기', value: false, style: 'line' }, { label: '주문 없이 마감', value: true, style: 'primary' }]);
     if (!ok) return;
   }
-  const sent = await sendOrders(false, true);   // 바뀐 것이 없어도 한 번 보내서 선생님 화면에 '주문 냄'으로 보이게
+  const sent = await sendOrders(false, true);   // 바뀐 것이 없어도 한 번 보내서 '주문 마감'으로 보이게
   if (!sent) return;
-  LS.set(doneKey(r), 1); vibrate(30); SOUND.coin();
-  toast(S.mode === 'solo' ? '주문을 마쳤어요' : '주문을 마쳤어요. 선생님이 장을 열 때까지 기다려요', 2600);
-  render(); window.scrollTo(0, 0);
+  LS.del(editKey(r)); vibrate(30); SOUND.coin();
+  S.tipAt = Date.now(); render(); window.scrollTo(0, 0);
+  if (S.mode === 'solo') soloAfterClose();
 };
-ACT.editOrders = () => { if (!S.room) return; LS.del(doneKey(S.room.round)); S.tab = 'market'; render(); window.scrollTo(0, 0); };
-ACT.cancelOrder = async k => { setTarget(k, S.holdings[k] || 0, 'silent'); updOrderUI(); if (S.tab === 'account') render(); await sendOrders(false, true); if (S.tab === 'account') render(); toast(coOf(k).name + ' 주문을 취소했어요'); };
+ACT.soloOpenNow = () => { if (S.mode === 'solo' && typeof ACT.soloOpen === 'function') ACT.soloOpen(); };   // 혼자 연습: 속보를 본 뒤 1분을 다 기다리지 않아도 됨
+ACT.editOrders = () => { if (!S.room || S.room.stage !== 'round') return; closeOverlay(true); LS.set(editKey(S.room.round), 1); S.tab = 'market'; render(); window.scrollTo(0, 0); };
+ACT.cancelOrder = k => { setTarget(k, S.holdings[k] || 0, 'silent'); updOrderUI(); if (S.tab !== 'news') render(); toast(coOf(k).name + ' 주문을 지웠어요'); };
 
-/* ---------- 종목 상세 + 주문 (정보 → 주문 두 화면) ---------- */
+/* ---------- 주문 마감 뒤 대기: 마감한 친구(실시간) + 투자 상식 ---------- */
+function waitPeople() {
+  if (S.mode === 'solo') return LOCAL.players.map(p => ({ id: p.id, name: p.name, done: true, ai: p.id !== 'me' }));
+  if (!S.progress) return null;            // 서버에 진행 현황 함수가 없으면(SQL 적용 전) 명단 없이
+  const done = new Set(S.progress); done.add(S.playerId);
+  return (S.roundPlayers || []).map(p => ({ id: p.id, name: p.name, done: done.has(p.id) })).sort((a, b) => (b.done - a.done));
+}
+function stuWait() {
+  const r = S.room.round, a = EN.sanitizeAlloc(S.mySub.alloc), orders = EN.orders(S.holdings, a, r), ppl = waitPeople();
+  const n = ppl ? ppl.length : 0, d = ppl ? ppl.filter(p => p.done).length : 0, all = ppl && n > 0 && d >= n;
+  const ms = remainMs(), closing = ms != null && ms <= 0;
+  const brk = !!(LV.BREAKING && LV.BREAKING[r] && S.brkSeen[r]);
+  const head = closing ? '곧 장이 열려요' : brk ? (S.mode === 'solo' ? '속보가 나왔어요 · 1분 안에 고칠 수 있어요' : '속보가 나왔어요 · 시간이 끝나면 장이 열려요') : all ? (S.mode === 'solo' ? 'AI 투자자도 모두 마감했어요' : '모두 주문을 마감했어요') : '다른 친구들을 기다리는 중';
+  const people = ppl ? `<div class="wprog"><div class="bar"><i style="width:${n ? (d / n * 100).toFixed(1) : 0}%"></i></div><span><b class="px-font">${d}</b> / ${n}명 마감</span></div>
+      <div class="wlist">${ppl.map(p => `<span class="wp ${p.done ? 'done' : ''} ${p.id === S.playerId ? 'me' : ''}">${BRAND.avatar(p.id, 26)}<span class="nm">${esc(p.name)}</span>${p.done ? `<i>${BRAND.ICON.check(12)}</i>` : ''}</span>`).join('')}</div>`
+    : `<p class="hint mt-s">누가 마감했는지는 선생님 화면에서 실시간으로 볼 수 있어요.</p>`;
+  const sum = orders.length ? orders.map(o => `<span class="wo"><span class="tag ${o.side}">${o.side === 'buy' ? '매수' : '매도'}</span>${coOf(o.k).name} ${fmt(o.qty)}주</span>`).join('') : `<span class="faint">${Object.keys(S.holdings).length ? '가진 종목을 그대로 들고 가요' : '현금으로만 들고 가요'}</span>`;
+  return `<section class="card wait-card">
+      <div class="me-av">${BRAND.avatar(S.playerId, 72)}<span class="ok-dot">${BRAND.ICON.check(16)}</span></div>
+      <h2>주문을 마감했어요</h2>
+      <p class="muted t15 mt-s">${S.mode === 'solo' ? '모두 마감하면 바로 장이 열려요' : '모두 마감하거나, 시간이 끝나거나, 선생님이 진행하면 장이 열려요'}</p>
+      <div class="wait-state ${all || closing ? 'go' : ''}"><span>${head}</span><span class="clock" data-clock style="display:none"></span></div>
+      ${people}
+      ${S.mode === 'solo' && S.brkSeen[r] && !closing ? `<button class="btn primary lg block mt-m" data-act="soloOpenNow">기다리지 않고 바로 장 열기</button>` : ''}
+    </section>
+    <section class="card wait-orders"><div class="card-h"><h3>${r}라운드 내 주문</h3><button class="btn soft sm" data-act="editOrders">주문 고치기</button></div><div class="wos">${sum}</div>
+      <div class="row mt-m" style="gap:8px"><button class="btn line block" data-act="waitNews">뉴스 다시 보기</button><button class="btn line block" data-act="waitAccount">내 계좌 보기</button></div></section>
+    ${tipCard()}`;
+}
+ACT.waitNews = () => openOverlay(`<div class="sheet-scroll">${PAPER.scrapbook(LV, S.room.round, { interactive: false, breaking: !!S.brkSeen[S.room.round] })}</div>`, { title: `${S.room.round}라운드 코스피일보`, kind: 'news', back: true });
+ACT.waitAccount = () => openOverlay(`<div class="sheet-pad">${accountPaneRead(S.room.round)}</div>`, { title: '내 계좌', kind: 'acct', back: true });
+function accountPaneRead(r) {
+  const bal = myBalance(), hold = Object.keys(S.ledger.pos).map(k => { const ps = S.ledger.pos[k], p = MK.price(k, r); return `<div class="hrow">${logo(k, 34)}<div class="grow"><b class="t15">${coOf(k).name}</b><div class="faint t13 num">${fmt(ps.qty)}주 · 평균 ${fmt(ps.avg)}원</div></div><b class="num">${won(ps.qty * p)}</b></div>`; }).join('');
+  return `<div class="acct-mini"><small>총자산 · ${r}라운드 시작 기준</small><b class="num">${won(bal)}</b></div>${hold || '<p class="empty">아직 가진 종목이 없어요.</p>'}`;
+}
+/* 투자 상식 · OX 퀴즈 카드 (12초마다 넘어가고, 퀴즈는 답을 고를 때까지 기다림) */
+let tipTimer = null;
+function tipList() { return LEARN.cardsFor(S.level); }
+function tipCard() {
+  const L = tipList(), i = ((S.tipI || 0) % L.length + L.length) % L.length, c = L[i], ans = S.tipAns && S.tipAns.i === i ? S.tipAns.v : null;
+  const body = c.ox == null ? `<p>${esc(c.b)}</p>`
+    : ans == null ? `<div class="ox"><button data-act="tipAnswer" data-arg="O" class="o">O</button><button data-act="tipAnswer" data-arg="X" class="x">X</button></div>`
+      : `<div class="ox-res ${(ans === 'O') === c.ox ? 'right' : 'wrong'}"><b>${(ans === 'O') === c.ox ? '정답이에요!' : '아쉬워요!'} 정답은 ${c.ox ? 'O' : 'X'}</b><p>${esc(c.b)}</p></div>`;
+  return `<section class="card tip-card" aria-label="기다리는 동안 투자 상식"><div class="tip-h"><span class="tip-mascot">${BRAND.mascot(40, c.ox == null ? 'happy' : 'wow')}</span><div><small>${c.ox == null ? '기다리는 동안 투자 상식' : 'OX 퀴즈'}</small><h3>${esc(c.t)}</h3></div></div>${body}
+    <div class="tip-f"><span class="faint t13">${i + 1} / ${L.length}</span><button class="btn soft sm" data-act="tipNext">다음 ${BRAND.ICON.chevR ? BRAND.ICON.chevR(14) : '›'}</button></div></section>`;
+}
+ACT.tipNext = () => { S.tipI = (S.tipI || 0) + 1; S.tipAns = null; S.tipAt = Date.now(); render(); };
+ACT.tipAnswer = v => { S.tipAns = { i: ((S.tipI || 0) % tipList().length + tipList().length) % tipList().length, v }; S.tipAt = Date.now(); vibrate(15); render(); };
+function runTipTimer(on) {
+  clearInterval(tipTimer); tipTimer = null; if (!on) return;
+  tipTimer = setInterval(() => {
+    if (!S.room || S.room.stage !== 'round' || !isDone() || OVERLAY) return;
+    const L = tipList(), i = ((S.tipI || 0) % L.length + L.length) % L.length, c = L[i];
+    if (c.ox != null && !(S.tipAns && S.tipAns.i === i)) return;      // 퀴즈는 답할 때까지
+    if (Date.now() - (S.tipAt || 0) < (c.ox != null ? 9000 : 12000)) return;
+    S.tipI = i + 1; S.tipAns = null; S.tipAt = Date.now(); render();
+  }, 1000);
+}
+
+/* ---------- 새 라운드 뉴스레터 (헤드라인만) ---------- */
+const nlKey = r => `kitc_nl_${S.roomId || 'solo'}_${r}_${S.playerId}`;
+function maybeNewsletter() {
+  const R = S.room; if (!R || R.stage !== 'round' || OVERLAY || isDone()) return;
+  const r = R.round; if (LS.get(nlKey(r))) return;
+  LS.set(nlKey(r), 1);
+  openOverlay(PAPER.newsletter(LV, r), { center: true, raw: true, kind: 'newsletter', back: true });
+}
+ACT.newsletterRead = () => { closeOverlay(); S.tab = 'news'; render(); window.scrollTo(0, 0); };
+
+/* ---------- 종목 상세: 작은 차트 + 바로 매수·매도 ----------
+   · 뒤로 가기를 누르면 이 창만 닫혀요(브라우저 기록 한 칸). 닫기 버튼은 스크롤해도 위에 붙어 있어요. */
 let SHEET = null;
 ACT.stock = k => openStock(k);
 function openStock(k, side) {
   const c = coOf(k); if (!c || !S.room) return;
-  const stage = S.room.stage, canTrade = S.role === 'student' && stage === 'round';
-  SHEET = { k, side: side || 'buy', qty: 0, mode: 'line', range: 60, showPost: stage === 'reveal' || stage === 'final', view: 'info', canTrade };
-  openOverlay('<div id="sdBody"></div>', { kind: 'stock', arg: k, title: null, onClose: () => { if (SHEET && SHEET.chart) SHEET.chart.destroy(); SHEET = null; document.removeEventListener('keydown', ticketKeys); } });
-  document.addEventListener('keydown', ticketKeys);
-  if (side && canTrade) showOrderView(side); else showInfoView();
+  const stage = S.room.stage, canTrade = S.role === 'student' && stage === 'round' && !isDone();
+  SHEET = { k, side: side || 'buy', qty: 0, range: 60, showPost: stage === 'reveal' || stage === 'final', canTrade };
+  if (canTrade) { const cur = S.target[k] || 0; if (!side && cur > 0 && Math.floor(cashAfter() / MK.price(k, S.room.round)) === 0) SHEET.side = 'sell'; }
+  openOverlay(`<div id="sdBody" class="sd"></div>`, { kind: 'stock', arg: k, title: null, back: true, onClose: () => { if (SHEET && SHEET.chart) SHEET.chart.destroy(); SHEET = null; } });
+  const sh = OVERLAY && OVERLAY.el.querySelector('.sheet'); if (sh) sh.classList.add('stock-sheet');
+  renderSheet();
 }
-function stockInfoHtml(k) {
+function renderSheet() {
+  if (!SHEET) return; const box = $('sdBody'); if (!box) return;
+  if (SHEET.chart) { SHEET.chart.destroy(); SHEET.chart = null; }
+  box.innerHTML = stockSheetHtml(SHEET.k);
+  drawSheetChart();
+  box.querySelectorAll('[data-sheet-range]').forEach(b => b.addEventListener('click', () => { SHEET.range = +b.dataset.sheetRange; box.querySelectorAll('[data-sheet-range]').forEach(x => x.classList.toggle('on', x === b)); drawSheetChart(); }));
+  if (SHEET.canTrade) bindOrderPanel(box);
+}
+function stockSheetHtml(k) {
   const c = coOf(k), r = Math.max(1, S.room.round || 1), showPost = SHEET.showPost;
   const p = MK.price(k, r), dc = MK.dayChange(k, r), pre = MK.pre(k, r);
   const hi = Math.max(...pre.map(x => x.h)), lo = Math.min(...pre.map(x => x.l)), last = pre[pre.length - 1];
   const holdQ = S.role === 'student' && S.holdings ? (S.holdings[k] || 0) : 0, pos = S.ledger && S.ledger.pos[k];
   const related = LV.NEWS[r] ? LV.NEWS[r].items.filter(it => (it.hd + it.bd).includes(c.name)) : [];
   const prod = MK.isProduct(k);
-  return `<div class="sd-top">${logo(k, 48)}<div class="grow"><div class="nm">${c.name}</div><div class="meta">${c.ticker} · ${esc(c.sector)}</div></div><button class="sheet-x" data-act="closeOverlay" aria-label="닫기">×</button></div>
+  const lockNote = S.role === 'student' && S.room.stage === 'round' && !SHEET.canTrade ? `<div class="notice mt-m">주문을 마감했어요. 바꾸려면 <button class="link" data-act="editOrders">주문 고치기</button>를 눌러 주세요.</div>` : '';
+  return `<div class="sd-head">${logo(k, 40)}<div class="grow"><div class="nm">${c.name}${RISKY[k] ? '<span class="risk-tag">고위험</span>' : ''}</div><div class="meta">${c.ticker} · ${esc(c.sector)}</div></div><button class="sheet-x" data-act="closeOverlay" aria-label="닫기">×</button></div>
     <div class="sd-px"><b class="num">${fmt(showPost ? MK.sellPrice(k, r) : p)}원</b><span class="d">${showPost ? chgHtml(MK.sellPrice(k, r) - p, MK.retPct(k, r), { paren: true }) : chgHtml(dc.diff, dc.pct, { paren: true })}</span>
       <small>${showPost ? `${r}라운드 한 달 결과 · 시작가 ${fmt(p)}원 대비` : '현재가 · 주문하면 이 가격으로 접수돼요'}</small></div>
-    ${holdQ ? `<div class="notice mt-m">보유 <b>${fmt(holdQ)}주</b>${pos ? ` · 평균 ${fmt(pos.avg)}원 · 평가손익 <b class="${cls(p - pos.avg)}">${signedWon(Math.round(holdQ * (p - pos.avg)))}</b>` : ''}</div>` : ''}
-    <div class="sd-ctl"><div class="seg" style="flex:1"><button class="${SHEET.mode === 'line' ? 'on' : ''}" data-sheet-mode="line">라인</button><button class="${SHEET.mode === 'candle' ? 'on' : ''}" data-sheet-mode="candle">캔들</button></div>
-      <div class="seg" style="flex:1.5">${[[20, '1개월'], [60, '3개월'], [120, '6개월']].map(([v, t]) => `<button class="${SHEET.range === v ? 'on' : ''}" data-sheet-range="${v}">${t}</button>`).join('')}</div></div>
-    <div class="chart-box"><canvas id="sheetChart" height="240" aria-label="${c.name} 주가 차트"></canvas></div>
+    ${holdQ ? `<div class="hold-line"><span>보유 <b class="num">${fmt(holdQ)}주</b></span>${pos ? `<span>평균 <b class="num">${fmt(pos.avg)}원</b></span><span>평가손익 <b class="num ${cls(p - pos.avg)}">${signedWon(Math.round(holdQ * (p - pos.avg)))}</b></span>` : ''}</div>` : ''}
+    <div class="sd-chart"><div class="sd-range">${[[20, '1개월'], [60, '3개월'], [120, '6개월']].map(([v, t]) => `<button class="${SHEET.range === v ? 'on' : ''}" data-sheet-range="${v}">${t}</button>`).join('')}</div><canvas id="sheetChart" height="150" aria-label="${c.name} 주가 차트"></canvas></div>
+    ${SHEET.canTrade ? orderPanelHtml(k, r) : lockNote}
     <div class="kv"><div><small>${prod ? '순자산' : '시가총액'}</small><b class="num">${CHARTS.fmtCompact(MK.mcap(k, r))}원</b></div><div><small>전일 거래량</small><b class="num">${CHARTS.fmtCompact(last.v)}주</b></div>
       <div><small>6개월 최고</small><b class="num up">${fmt(hi)}</b></div><div><small>6개월 최저</small><b class="num down">${fmt(lo)}</b></div></div>
     ${prod ? productAbout(k, r) : `<div class="co-about"><b>${esc(S.level === 'E' ? c.easy : '주력 사업 · ' + c.biz)}</b>${S.level === 'E' ? '' : `<ul>${c.strat.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`}</div>`}
     ${related.length ? `<div class="co-about"><b>이번 라운드 관련 기사</b><ul>${related.map(it => `<li>${esc(it.hd)}</li>`).join('')}</ul></div>` : ''}
-    ${SHEET.canTrade ? `<div class="sd-actions"><button class="btn sell lg" data-act="orderSide" data-arg="sell" ${holdQ || (S.target[k] || 0) ? '' : 'disabled'}>매도</button><button class="btn buy lg" data-act="orderSide" data-arg="buy">매수</button></div>` : ''}`;
+    ${SHEET.canTrade ? `<div class="sd-foot"><button class="btn block lg" id="opBtn" data-act="placeOrder"></button></div>` : ''}`;
 }
 function productAbout(k, r) {
   const P = productOf(k), rt = rateLine(r), idx = MK.index.pre(r), iv = idx[idx.length - 1].c;
   const line = k === 'bond' ? (rt ? `이번 라운드 기준금리 <b>${esc(rt.v)}</b> <span class="faint">${esc(rt.d)}</span>` : '') : `따라가는 지수 · KITC 종합지수 <b class="num">${iv.toFixed(2)}</b>`;
   return `<div class="co-about"><b>${esc(P.easy)}</b><ul>${P.strat.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-    ${line ? `<p class="t14 mt-s">${line}</p>` : ''}<p class="risk-line">${BRAND.ICON.info(16)} ${esc(P.risk)}</p></div>`;
-}
-function showInfoView() {
-  if (!SHEET) return; SHEET.view = 'info';
-  if (SHEET.chart) { SHEET.chart.destroy(); SHEET.chart = null; }
-  const box = $('sdBody'); if (!box) return;
-  box.innerHTML = stockInfoHtml(SHEET.k);
-  drawSheetChart();
-  box.querySelectorAll('[data-sheet-mode]').forEach(b => b.addEventListener('click', () => { SHEET.mode = b.dataset.sheetMode; box.querySelectorAll('[data-sheet-mode]').forEach(x => x.classList.toggle('on', x === b)); drawSheetChart(); }));
-  box.querySelectorAll('[data-sheet-range]').forEach(b => b.addEventListener('click', () => { SHEET.range = +b.dataset.sheetRange; box.querySelectorAll('[data-sheet-range]').forEach(x => x.classList.toggle('on', x === b)); drawSheetChart(); }));
+    ${line ? `<p class="t14 mt-s">${line}</p>` : ''}<p class="risk-line">${BRAND.ICON.info(16)} ${esc(P.risk)}</p>${RISKY[k] ? '<p class="t13 faint mt-s">실제로 개인이 레버리지·인버스 상품을 처음 사려면 위험을 알려 주는 사전 교육을 받아야 해요.</p>' : ''}</div>`;
 }
 function drawSheetChart() {
   if (!SHEET) return; const cv = $('sheetChart'); if (!cv) return;
   const r = Math.max(1, S.room.round || 1);
   let data = MK.pre(SHEET.k, r).slice(-SHEET.range);
   if (SHEET.showPost) data = data.slice(-(SHEET.range > 20 ? SHEET.range - 20 : 20)).concat(MK.post(SHEET.k, r));
-  const opts = { mode: SHEET.mode, h: 240, yearless: LV.yearless, ref: SHEET.showPost ? MK.price(SHEET.k, r) : null, refLabel: SHEET.showPost ? '라운드 시작가' : '', lastDir: SHEET.showPost ? null : MK.dayChange(SHEET.k, r).diff };
+  const opts = { mode: 'line', h: 150, yearless: LV.yearless, ref: SHEET.showPost ? MK.price(SHEET.k, r) : null, refLabel: SHEET.showPost ? '라운드 시작가' : '', lastDir: SHEET.showPost ? null : MK.dayChange(SHEET.k, r).diff };
   if (SHEET.chart) SHEET.chart.update(data, opts); else SHEET.chart = CHARTS.price(cv, data, opts);
 }
-ACT.orderSide = side => showOrderView(side);
-ACT.orderBack = () => showInfoView();
-function showOrderView(side) {
-  if (!SHEET || !SHEET.canTrade) return;
-  if (SHEET.chart) { SHEET.chart.destroy(); SHEET.chart = null; }
-  SHEET.view = 'order'; SHEET.side = side || SHEET.side; SHEET.qty = 0;
-  const k = SHEET.k, r = S.room.round, h = S.holdings[k] || 0, cur = S.target[k] || 0, pos = S.ledger.pos[k], p = MK.price(k, r);
-  const box = $('sdBody'); if (!box) return;
-  box.innerHTML = `<section class="ticket" id="ticket">
-    <div class="row between"><button class="back" data-act="orderBack">${BRAND.ICON.chevL(18)}차트 보기</button><button class="sheet-x" data-act="closeOverlay" aria-label="닫기">×</button></div>
-    <div class="tk-co">${logo(k, 36)}<div class="grow"><b>${coOf(k).name}</b><div class="faint t13 num">현재가 ${fmt(p)}원${h ? ` · 보유 ${fmt(h)}주` : ''}${pos ? ` · 평균 ${fmt(pos.avg)}원` : ''}${cur !== h ? ` · 주문 후 ${fmt(cur)}주` : ''}</div></div></div>
-    <div class="side" role="tablist"><button class="b ${SHEET.side === 'buy' ? 'on' : ''}" data-side="buy">매수</button><button class="s ${SHEET.side === 'sell' ? 'on' : ''}" data-side="sell" ${cur ? '' : 'disabled title="가진 주식이 없어요"'}>매도</button></div>
-    <div class="qty-display"><div class="q num" id="tkShow"></div><div class="cap" id="tkCap"></div></div>
-    <input id="tkQty" type="number" inputmode="numeric" min="0" step="1" aria-label="주문 수량(주)" tabindex="-1">
+/* 주문 칸: 매수/매도 → 수량(− 입력 +) → 빠른 비율 → 금액 */
+function orderPanelHtml(k, r) {
+  const cur = S.target[k] || 0;
+  return `<section class="op" id="ticket" aria-label="주문">
+    <div class="side" role="group" aria-label="매수·매도"><button class="b ${SHEET.side === 'buy' ? 'on' : ''}" data-side="buy" aria-pressed="${SHEET.side === 'buy'}">매수</button><button class="s ${SHEET.side === 'sell' ? 'on' : ''}" data-side="sell" aria-pressed="${SHEET.side === 'sell'}" ${cur ? '' : 'disabled title="가진 종목이 없어요"'}>매도</button></div>
+    <div class="op-qty"><button class="stp" data-step="-1" aria-label="1주 빼기">−</button>
+      <label class="qbox"><input id="opQty" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0" aria-label="주문 수량(주)"><span>주</span></label>
+      <button class="stp" data-step="1" aria-label="1주 더하기">+</button></div>
     <div class="quick" id="tkQuick"></div>
-    <div class="keypad" id="tkPad">${['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(d => `<button data-key="${d}">${d}</button>`).join('')}<button class="fn" data-key="clear">지우기</button><button data-key="0">0</button><button class="fn" data-key="back" aria-label="한 자리 지우기">${BRAND.ICON.backspace(22)}</button></div>
-    <div class="tk-foot"><div class="lines" id="tkLines"></div><button class="btn block lg" id="tkBtn" data-act="placeOrder"></button></div></section>`;
-  box.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => { if (b.disabled) return; SHEET.side = b.dataset.side; SHEET.qty = 0; box.querySelectorAll('[data-side]').forEach(x => x.classList.toggle('on', x === b)); updTicket(); }));
-  box.querySelectorAll('[data-key]').forEach(b => b.addEventListener('click', () => keyIn(b.dataset.key)));
-  const inp = $('tkQty'); inp.addEventListener('input', () => { SHEET.qty = Math.max(0, parseInt(inp.value, 10) || 0); clampTicket(true); updTicket(true); });
+    <div class="op-lines" id="tkLines"></div></section>`;
+}
+function bindOrderPanel(box) {
+  box.querySelectorAll('[data-side]').forEach(b => b.addEventListener('click', () => { if (b.disabled) return; SHEET.side = b.dataset.side; SHEET.qty = 0; box.querySelectorAll('[data-side]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); updTicket(); }));
+  box.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { SHEET.qty = Math.max(0, SHEET.qty + Number(b.dataset.step)); clampTicket(true); updTicket(); vibrate(8); }));
+  const inp = $('opQty');
+  inp.addEventListener('input', e => {
+    if (e.isComposing) return;
+    const v = inp.value.replace(/[^0-9]/g, '').slice(0, 7), typed = parseInt(v, 10) || 0;
+    SHEET.qty = typed; clampTicket(true);
+    const show = SHEET.qty !== typed ? (SHEET.qty ? String(SHEET.qty) : '') : v;   // 살 수 있는 만큼으로 줄었으면 칸에도 그 숫자
+    if (show !== inp.value) inp.value = show;
+    updTicket(true);
+  });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('opBtn'); if (b && !b.disabled) b.click(); } });
   updTicket();
-  const sh = OVERLAY && OVERLAY.el.querySelector('.sheet'); if (sh) sh.scrollTop = 0;
-}
-function keyIn(key) {
-  if (!SHEET || SHEET.view !== 'order') return;
-  if (key === 'clear') SHEET.qty = 0;
-  else if (key === 'back') SHEET.qty = Math.floor(SHEET.qty / 10);
-  else if (/^\d$/.test(key)) { const nq = SHEET.qty * 10 + Number(key); if (nq < 1e7) SHEET.qty = nq; }
-  clampTicket(true); updTicket(); vibrate(8);
-}
-function ticketKeys(e) {
-  if (!SHEET || SHEET.view !== 'order' || e.target.closest && e.target.closest('input,textarea')) return;
-  if (/^\d$/.test(e.key)) { keyIn(e.key); e.preventDefault(); }
-  else if (e.key === 'Backspace') { keyIn('back'); e.preventDefault(); }
-  else if (e.key === 'Enter') { const b = $('tkBtn'); if (b && !b.disabled) b.click(); }
 }
 function ticketLimits() {
   const r = S.room.round, k = SHEET.k, p = MK.price(k, r), cur = S.target[k] || 0, h = S.holdings[k] || 0;
@@ -382,32 +484,28 @@ function ticketLimits() {
 }
 function clampTicket(fromInput) {
   const L = ticketLimits(), max = SHEET.side === 'buy' ? L.maxBuy : L.maxSell;
-  if (SHEET.qty > max) { SHEET.qty = max; if (fromInput) toast(SHEET.side === 'buy' ? '예수금 안에서 살 수 있는 만큼만 넣었어요' : '가진 주식보다 많이 팔 수 없어요', 1600); }
+  if (SHEET.qty > max) { SHEET.qty = max; if (fromInput) toast(SHEET.side === 'buy' ? '예수금 안에서 살 수 있는 만큼만 넣었어요' : '가진 수량보다 많이 팔 수 없어요', 1600); }
 }
 function updTicket(keepInput) {
-  if (!SHEET || SHEET.view !== 'order') return; const L = ticketLimits(), buy = SHEET.side === 'buy', max = buy ? L.maxBuy : L.maxSell;
-  const inp = $('tkQty'); if (inp && !keepInput) inp.value = SHEET.qty || '';
-  const show = $('tkShow'); if (show) { show.innerHTML = `${fmt(SHEET.qty)}<small>주</small>`; show.classList.toggle('empty-q', !SHEET.qty); }
-  const cap = $('tkCap'); if (cap) cap.textContent = `${buy ? '살 수 있는 최대' : '팔 수 있는 최대'} ${fmt(max)}주 · 1주 ${fmt(L.p)}원`;
+  if (!SHEET || !SHEET.canTrade) return; const L = ticketLimits(), buy = SHEET.side === 'buy', max = buy ? L.maxBuy : L.maxSell;
+  const inp = $('opQty'); if (inp && !keepInput) inp.value = SHEET.qty ? String(SHEET.qty) : '';
   const qk = $('tkQuick');
   if (qk) {
     qk.innerHTML = (buy ? [[10, '10%'], [25, '25%'], [50, '50%'], [100, '최대']] : [[25, '25%'], [50, '50%'], [75, '75%'], [100, '전부']]).map(([v, t]) => `<button data-pct="${v}">${t}</button>`).join('');
-    qk.querySelectorAll('[data-pct]').forEach(b => b.addEventListener('click', () => { const v = +b.dataset.pct; SHEET.qty = v === 100 ? max : Math.floor(max * v / 100); updTicket(); }));
+    qk.querySelectorAll('[data-pct]').forEach(b => b.addEventListener('click', () => { const v = +b.dataset.pct; SHEET.qty = v === 100 ? max : Math.floor(max * v / 100); updTicket(); vibrate(8); }));
   }
   const amt = SHEET.qty * L.p, after = buy ? L.cur + SHEET.qty : L.cur - SHEET.qty, cashAfterOrder = cashAfter() + (buy ? -amt : amt);
-  const ln = $('tkLines'); if (ln) ln.innerHTML = `<div><span>주문 금액</span><b class="num">${won(amt)}</b></div><div><span>주문 후 보유</span><b class="num">${fmt(after)}주</b></div><div><span>주문 후 예수금</span><b class="num">${won(cashAfterOrder)}</b></div>`;
-  const b = $('tkBtn'); if (b) { b.className = `btn block lg ${buy ? 'buy' : 'sell'}`; b.disabled = !SHEET.qty || S.sending; b.textContent = SHEET.qty ? `${fmt(SHEET.qty)}주 ${buy ? '매수' : '매도'} 주문` : (buy ? '살 수량을 정해 주세요' : '팔 수량을 정해 주세요'); }
+  const ln = $('tkLines'); if (ln) ln.innerHTML = `<div><span>${buy ? '살 수 있는 최대' : '팔 수 있는 최대'}</span><b class="num">${fmt(max)}주</b></div><div><span>주문 금액</span><b class="num">${won(amt)}</b></div><div><span>주문 후 보유 · 예수금</span><b class="num">${fmt(after)}주 · ${won(cashAfterOrder)}</b></div>`;
+  const b = $('opBtn'); if (b) { b.className = `btn block lg ${buy ? 'buy' : 'sell'}`; b.disabled = !SHEET.qty || S.sending; b.textContent = SHEET.qty ? `${fmt(SHEET.qty)}주 ${buy ? '매수' : '매도'}` : (buy ? '살 수량을 정해 주세요' : '팔 수량을 정해 주세요'); }
 }
-ACT.placeOrder = async () => {
+ACT.placeOrder = () => {
   if (!SHEET || !SHEET.qty || !S.room || S.room.stage !== 'round') return;
   const k = SHEET.k, L = ticketLimits(), buy = SHEET.side === 'buy', qty = SHEET.qty;
   setTarget(k, buy ? L.cur + qty : L.cur - qty);
   const name = coOf(k).name;
-  closeOverlay(); updOrderUI(); if (S.tab !== 'news') render();
-  vibrate(30);
-  const ok = await sendOrders(false, true);
-  if (ok) { toast(`${name} ${fmt(qty)}주 ${buy ? '매수' : '매도'} 주문이 들어갔어요`); SOUND.coin(); }
-  if (S.tab !== 'news') render();
+  closeOverlay(); vibrate(30); SOUND.coin();
+  toast(`${name} ${fmt(qty)}주 ${buy ? '매수' : '매도'}를 담았어요 · 주문 마감을 누르면 접수돼요`, 2600);
+  if (S.tab !== 'news') render(); else updOrderUI();
 };
 ACT.closeOverlay = () => closeOverlay();
 

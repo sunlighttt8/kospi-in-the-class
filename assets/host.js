@@ -136,10 +136,26 @@ ACT.hostTimerOff = () => hostAction(() => API.updateRoom({ deadline: null }));
 ACT.hostBreaking = () => hostAction(() => API.updateRoom({ deadline: deadlineIn(60) }));
 const breakingPending = () => { const r = S.room && S.room.round; if (!r || !LV.BREAKING || !LV.BREAKING[r]) return false; const ms = remainMs(); return !(ms != null && ms <= 60000) && !S.brkSeen[r]; };
 
-/* 주문 마감 → (6초 유예) → closing → 정산 → reveal */
-ACT.hostClose = async () => {
+/* 모두 주문을 마감하면 자동으로 장 열기 (진행자 설정, 기본 켜짐).
+   속보가 남은 라운드는 먼저 속보를 내보내 1분 동안 주문을 고칠 기회를 주고, 시간이 끝나면 열림 */
+const AUTO_KEY = 'kitc_auto_adv';
+const autoAdvanceOn = () => LS.get(AUTO_KEY) !== false;
+ACT.hostAutoToggle = () => { LS.set(AUTO_KEY, !autoAdvanceOn()); render(); };
+function hostAutoAdvance() {
+  if (S.role !== 'host' || !S.room || S.room.stage !== 'round' || S.busy || !autoAdvanceOn()) return;
+  const r = S.room.round, n = S.players.length; if (!n) return;
+  const closed = new Set(S.subs.map(x => x.player_id)); if (!S.players.every(p => closed.has(p.id))) return;
+  const ms = remainMs(); if (ms != null && ms <= 0) return;          // 시간이 끝난 경우는 시계가 처리
+  if (breakingPending()) { if (S.autoBrkRound === r) return; S.autoBrkRound = r; toast('모두 마감해서 속보를 내보냈어요. 1분 뒤 장이 열려요', 3500); ACT.hostBreaking(); return; }
+  if (S.brkSeen[r] || S.autoCloseRound === r) return;
+  S.autoCloseRound = r; toast('모두 주문을 마감했어요. 곧 장이 열려요', 2600);
+  ACT.hostClose('auto');
+}
+/* 주문 마감 → (6초 유예: 담아 둔 주문 자동 접수) → closing → 정산 → reveal */
+ACT.hostClose = async how => {
   if (S.busy || !S.room) return;
-  if (S.room.stage === 'round') {
+  const auto = how === 'auto';
+  if (S.room.stage === 'round' && !auto) {
     if (breakingPending()) {
       const v = await ask('이번 라운드에는 속보가 있어요', '속보를 내보내면 모든 학생 화면에 기사가 뜨고, 1분 뒤에 주문이 마감돼요.', [{ label: '취소', value: null, style: 'line' }, { label: '속보 없이 마감', value: 'close', style: 'line' }, { label: '속보 내보내기', value: 'brk', style: 'primary' }]);
       if (v === 'brk') return ACT.hostBreaking();
@@ -147,7 +163,7 @@ ACT.hostClose = async () => {
     } else {
       const ordered = new Set(S.subs.map(s => s.player_id)), notYet = S.players.filter(p => !ordered.has(p.id)).length, ms = remainMs();
       if (S.mode === 'live' && notYet > 0 && !(ms != null && ms <= 0)) {
-        const ok = await ask('주문을 마감할까요?', `아직 주문을 내지 않은 학생이 <b>${notYet}명</b> 있어요.<br>마감하면 담아 둔 주문은 자동으로 접수되고, 주문하지 않은 학생은 가진 주식을 그대로 들고 가요.`, [{ label: '조금 더 기다리기', value: false, style: 'line' }, { label: '마감하고 장 시작', value: true, style: 'primary' }]);
+        const ok = await ask('주문을 마감할까요?', `아직 [주문 마감]을 누르지 않은 학생이 <b>${notYet}명</b> 있어요.<br>마감하면 그 학생들이 담아 둔 주문도 자동으로 접수되고, 아무것도 담지 않은 학생은 가진 종목을 그대로 들고 가요.`, [{ label: '조금 더 기다리기', value: false, style: 'line' }, { label: '마감하고 장 시작', value: true, style: 'primary' }]);
         if (!ok) return;
       }
     }
@@ -195,7 +211,7 @@ ACT.hostPlayer = id => {
   const p = S.players.find(x => x.id === id); if (!p) return;
   const ordered = S.subs.some(s => s.player_id === id);
   openOverlay(`<div class="col" style="gap:14px">
-      <div class="muted t15">총자산 <b class="num">${won(p.balance)}</b>${S.room && S.room.stage === 'round' ? (ordered ? ' · 이번 라운드 주문 냄' : ' · 아직 주문 없음') : ''}</div>
+      <div class="muted t15">총자산 <b class="num">${won(p.balance)}</b>${S.room && S.room.stage === 'round' ? (ordered ? ' · 이번 라운드 주문 마감' : ' · 아직 마감 전') : ''}</div>
       <div><label class="lbl" for="rnName">이름 바꾸기</label>
       <div class="row"><input class="field grow" id="rnName" maxlength="14" value="${esc(p.name)}"><button class="btn primary" data-act="hostRename" data-arg="${p.id}">바꾸기</button></div></div>
       ${S.mode === 'live' ? `<div class="divider" style="margin:2px 0"></div><div><h3>다른 폰으로 이어하기</h3><p class="muted t14 mt-s">같은 폰이면 입장 QR만 다시 찍으면 돼요. 폰이나 브라우저가 바뀌었을 때 이 학생에게만 개인 QR을 보여 주세요.</p></div>
@@ -335,7 +351,8 @@ function hostRound() {
         <div class="board-panel center"><span class="clock big" data-clock style="display:none"></span><div class="faint t15 b" ${S.room.deadline ? 'hidden' : ''}>타이머 꺼짐</div>
           <div class="ctl-row mt-m">${[120, 180, 240, 300].map(s => `<button class="btn soft" data-act="hostTimer" data-arg="${s}">${s / 60}분</button>`).join('')}<button class="btn soft" data-act="hostAddTime">+30초</button>${S.room.deadline ? '<button class="btn soft" data-act="hostTimerOff">끄기</button>' : ''}</div></div>
         <div class="board-panel"><div class="row" style="gap:16px"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--surface-3)" stroke-width="12"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--mint)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pr)}"/></svg><div class="lab"><div><b class="num">${done}</b><small>/ ${total}명</small></div></div></div>
-          <div class="grow"><h3>주문 낸 학생</h3><p class="muted t14 mt-s">주문하지 않은 학생은 가진 주식을 그대로 들고 가요.</p></div></div>
+          <div class="grow"><h3>주문 마감한 학생</h3><p class="muted t14 mt-s">마감하지 않은 학생이 담아 둔 주문은 장이 열릴 때 자동으로 접수돼요.</p></div></div>
+          <button class="auto-adv ${autoAdvanceOn() ? 'on' : ''}" data-act="hostAutoToggle" role="switch" aria-checked="${autoAdvanceOn()}"><span class="sw"><i></i></span><span>모두 마감하면 자동으로 장 열기</span></button>
           <div class="mt-m" style="max-height:28vh;overflow:auto">${playerChips(true)}</div></div>
         ${brk && !S.brkSeen[r] ? `<button class="btn line lg block brk-btn" data-act="hostBreaking">속보 내보내기 (1분 뒤 마감)</button>` : ''}
         ${brk && S.brkSeen[r] ? `<div class="notice"><span class="faint t12 b">내보낸 속보</span><br><b>${esc(brk.hd)}</b></div>` : ''}

@@ -38,12 +38,12 @@ async function q(p) { const r = await p; if (r.error) { const e = new Error(r.er
 const isNetErr = e => !e || !e.code || /fetch|network|abort|timeout|Failed/i.test(e.message || '');
 /* 서버 기능 확인: ETF·채권 주문 권한(supabase/2026-12-02-v5.2-products.sql)이 깔렸는지.
    없으면(함수가 없으면) 실제 수업은 주식만으로 진행. 혼자 연습·미리 보기는 서버와 무관하게 상품을 씀 */
-const FEATURES = { products: false, checked: false, offline: false };
+const FEATURES = { products: false, progress: false, checked: false, offline: false };
 let featuresP = null;
 function checkFeatures() {
   if (!LIVE_OK) { FEATURES.checked = true; FEATURES.offline = true; return Promise.resolve(FEATURES); }
   const done = (products, offline) => { Object.assign(FEATURES, { products, offline, checked: true }); if (offline) featuresP = null; return FEATURES; };   // 연결 실패면 다음에 다시 확인
-  return featuresP || (featuresP = sb.rpc('kitc_features').then(r => done(!r.error && !!(r.data && r.data.products), !!r.error && r.status !== 404), () => done(false, true)));
+  return featuresP || (featuresP = sb.rpc('kitc_features').then(r => { FEATURES.progress = !r.error && !!(r.data && r.data.progress); return done(!r.error && !!(r.data && r.data.products), !!r.error && r.status !== 404); }, () => done(false, true)));
 }
 
 /* ---------- 상태 ---------- */
@@ -75,7 +75,7 @@ function minePlayer(code) { const m = LS.get(SK_MINE) || {}; return fresh(m[Stri
 function forgetPlayer(code) { const m = LS.get(SK_MINE) || {}; delete m[String(code || '').toUpperCase()]; LS.set(SK_MINE, m); }
 const brkKey = () => 'kitc_brk_' + S.roomId;
 function saveBrk() { LS.set(brkKey(), S.brkSeen); }
-const doneKey = r => 'kitc_done_' + (S.playerId || 'x') + '_' + r;
+const editKey = r => 'kitc_edit_' + (S.playerId || 'x') + '_' + r;   // 마감한 주문을 고치는 중
 const myBalance = () => Number(S.me && S.me.balance != null ? S.me.balance : START);
 const draftKey = r => 'kitc_draft_' + (S.playerId || 'x') + '_' + r;
 /* 입장 코드: 휴대폰 숫자 키패드로 바로 칠 수 있게 숫자 6자리 (DB 규칙상 2~9만 씀). 숫자 합 % 3 = 난이도 */
@@ -184,6 +184,7 @@ async function tickHost() {
     setNet(true); paint();
     // 정산 도중 진행자 화면이 꺼졌다가 돌아오면 이어서 정산 (여러 번 해도 결과가 같음)
     if (S.room.stage === 'closing' && !S.busy && Date.now() - S.autoSettleAt > 15000) { S.autoSettleAt = Date.now(); setTimeout(() => { if (S.room && S.room.stage === 'closing' && !S.busy) ACT.hostClose(); }, 400); }
+    if (S.room.stage === 'round' && typeof hostAutoAdvance === 'function') hostAutoAdvance();
   } catch (e) { console.warn('host tick', e); setNet(false); }
   finally { ticking = false; }
 }
@@ -206,6 +207,11 @@ async function tickStudent() {
       if (sig !== lastRoomSig) studentStageChanged(lastRoomSig, sig);
       lastRoomSig = sig; saveStu();
     }
+    // 주문을 마감하고 기다리는 동안: 같은 방 친구 중 누가 마감했는지 (서버에 v5.3 SQL이 있을 때)
+    if (S.room.stage === 'round' && typeof isDone === 'function' && isDone()) {
+      if (!S.roundPlayers || tickN % 4 === 0) S.roundPlayers = await q(sb.from('invest_players').select('id,name').eq('room_id', S.roomId).order('created_at'));
+      if (FEATURES.progress) { const r = await sb.rpc('kitc_round_progress', { p_room: S.roomId }); if (!r.error) S.progress = (r.data || []).map(x => typeof x === 'string' ? x : x.kitc_round_progress || x.player_id); }
+    }
     setNet(true); paint();
   } catch (e) { console.warn('student tick', e); setNet(false); }
   finally { ticking = false; }
@@ -218,11 +224,12 @@ function studentStageChanged(prev, sig) {
   const seen = S.brkSeen, last = seen._r || 0;
   if (stage === 'lobby' || round < last) {
     Object.keys(seen).forEach(k => { if (k !== '_r' && +k >= Math.max(1, round)) delete seen[k]; });
-    for (let k = Math.max(1, round); k <= NROUNDS; k++) { SS.del(`kitc_rp_${S.roomId}_${k}_${S.playerId}`); LS.del(doneKey(k)); }
+    for (let k = Math.max(1, round); k <= NROUNDS; k++) { SS.del(`kitc_rp_${S.roomId}_${k}_${S.playerId}`); LS.del(editKey(k)); LS.del(`kitc_nl_${S.roomId}_${k}_${S.playerId}`); }
   }
   seen._r = round; saveBrk();
   // 마감된 라운드의 보내지 못한 주문은 더 이상 쓸 수 없음 (다음 판 같은 라운드에 섞이지 않게)
   for (let k = 1; k <= NROUNDS; k++) if (!(stage === 'round' && k === round)) LS.del(draftKey(k));
+  if (stage === 'round' && round !== S.progressRound) { S.progress = null; S.progressRound = round; S.tab = 'news'; S.tipI = Math.floor(Math.random() * 50); S.tipAns = null; }
   if (prev && stage === 'round') { SOUND.whoosh(); vibrate(60); }
   if (prev && stage === 'closing') { SOUND.bell(true); vibrate([80, 60, 80]); }
 }
@@ -232,10 +239,14 @@ function viewSig() {
   const R = S.room;
   if (!R) return 'none|' + S.role + '|' + S.mode;
   if (S.role === 'host') return `H|${S.mode}|${R.stage}|${R.round}|${R.deadline || ''}|${S.players.map(p => p.id + p.name + p.balance).join(',')}|${S.subs.length}|${S.subs.reduce((s, x) => s + Number(x.gain || 0), 0)}|${S.allSubs.length}`;
-  if (S.role === 'student') return `S|${S.mode}|${R.stage}|${R.round}|${S.mySub ? JSON.stringify(EN.sanitizeAlloc(S.mySub.alloc)) + S.mySub.gain : '-'}|${myBalance()}|${S.allPlayers.length}|${S.hist.length}|${S.name}`;
+  if (S.role === 'student') return `S|${S.mode}|${R.stage}|${R.round}|${S.mySub ? JSON.stringify(EN.sanitizeAlloc(S.mySub.alloc)) + S.mySub.gain : '-'}|${myBalance()}|${S.allPlayers.length}|${S.hist.length}|${S.name}|${(S.progress || []).length}|${(S.roundPlayers || []).length}`;
   return 'L';
 }
-function paint(force) { const s = viewSig(); if (!force && s === lastSig) return; lastSig = s; render(); }
+function paint(force) {
+  // 진행자의 '이번 라운드는 자동으로 열었음' 표시는 라운드가 끝나면 지움 (다시 하기·새 게임에서 같은 라운드 번호가 다시 나오므로)
+  if (S.role === 'host' && S.room && S.room.stage !== 'round') { S.autoCloseRound = null; S.autoBrkRound = null; }
+  const s = viewSig(); if (!force && s === lastSig) return; lastSig = s; render();
+}
 
 /* ---------- 시계 (타이머·속보·자동 주문) ---------- */
 let clockTimer = null, lastTickSec = -1;
@@ -257,7 +268,9 @@ function updClock() {
     // 속보: 마감 1분 전 모든 화면에
     if (LV.BREAKING && LV.BREAKING[r] && ms <= 60000 && ms > 0 && !S.brkSeen[r] && !S.busy) { S.brkSeen[r] = true; if (S.mode === 'solo') soloSave(); else if (S.mode === 'live') saveBrk(); showBreaking(r); }
     // 학생: 시간이 끝나면 아직 보내지 않은 주문을 자동 전송
-    if (S.role === 'student' && S.mode === 'live' && ms <= 1500 && S.autoRound !== r && typeof pendingOrders === 'function' && pendingOrders()) { S.autoRound = r; sendOrders(true); }
+    if (S.role === 'student' && S.mode === 'live' && ms <= 2500 && S.autoRound !== r && typeof pendingOrders === 'function' && pendingOrders()) { S.autoRound = r; sendOrders(true); }
+    // 진행자: 시간이 끝나면 자동으로 마감하고 장을 엶
+    if (S.role === 'host' && ms <= 0 && S.room.stage === 'round' && !S.busy && S.autoCloseRound !== r && typeof ACT.hostClose === 'function') { S.autoCloseRound = r; ACT.hostClose('auto'); }
   }
   if (typeof soloClock === 'function') soloClock();
 }
@@ -268,7 +281,7 @@ function showBreaking(r) {
       <div class="bb np paper"><div class="np-meta"><span>코스피일보 호외</span><span>${PAPER.dateText(LV, r)}</span></div><h3 class="np-hd" id="brk-hd-h">${esc(LV.BREAKING[r].hd)}</h3><div class="np-bd"><p>${PAPER.linkify(LV.BREAKING[r].bd, false)}</p></div>
       <button class="btn primary lg block mt-l" data-act="closeOverlay">닫기</button></div></div>`, { raw: true, center: true, kind: 'breaking' });
   } else {
-    openOverlay(PAPER.breakingModal(LV, r), { center: true, kind: 'breaking', raw: true });
+    openOverlay(PAPER.breakingModal(LV, r, { done: typeof isDone === 'function' && isDone() }), { center: true, kind: 'breaking', raw: true });
   }
   lastSig = ''; paint(true);
 }

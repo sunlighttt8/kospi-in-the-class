@@ -21,7 +21,8 @@ const pool = new pg.Pool({
 });
 
 const TABLES = new Set(['invest_rooms', 'invest_players', 'invest_submissions']);
-const RPCS = new Set(['issue_rejoin_code', 'claim_player', 'kitc_features']);
+const RPCS = new Set(['issue_rejoin_code', 'claim_player', 'kitc_features', 'kitc_round_progress']);
+const SETOF = new Set(['kitc_round_progress']);   // 여러 줄을 돌려주는 함수: 운영 PostgREST처럼 JSON 배열로
 const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', 'columns']);
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const OPS = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=', like: 'like', ilike: 'ilike' };
@@ -215,7 +216,8 @@ async function handleRpc(req, res, fn) {
   const body = (await readBody(req)) || {};
   const args = [];
   const named = Object.entries(body).map(([k, v]) => { args.push(jsonParam(v)); return `${ident(k)} := $${args.length}`; });
-  const sql = `select to_json(public.${ident(fn)}(${named.join(', ')})) as body`;
+  const call = `public.${ident(fn)}(${named.join(', ')})`;
+  const sql = SETOF.has(fn) ? `select coalesce(json_agg(x), '[]'::json) as body from ${call} x` : `select to_json(${call}) as body`;
   let out;
   try { out = await withAnon(req, async c => (await c.query(sql, args)).rows[0].body); }
   catch (e) { if (e.code === '42883') throw apiError(404, 'PGRST202', 'Could not find the function public.' + fn + ' in the schema cache'); throw e; }   // 운영 PostgREST처럼: 없는 함수는 404

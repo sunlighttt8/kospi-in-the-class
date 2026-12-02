@@ -2,12 +2,14 @@
 // production schema. Plays all 4 rounds with orders, carry-over holdings, breaking news, an offline
 // order that is re-sent, a rejoin code, a rename, and checks every balance in the database.
 // Usage: node e2e/classroom.mjs [level=M] [shotsDir]
-//   KITC_PRODUCTS=1 → ETF·채권을 켠 방 (로컬 DB에 supabase/2026-12-02-v5.2-products.sql 적용 후)
+//   KITC_PRODUCTS=1 → 로컬 DB에 supabase/2026-12-02-v5.3-classroom.sql 을 적용한 상태
+//                      (ETF·채권을 켠 방 + 학생 대기 화면의 마감한 친구 목록)
 import assert from 'node:assert/strict';
 import { startStatic, wire, launch, devices, resetDb, dump } from './harness.mjs';
 
 const LEVEL = process.argv[2] || 'M';
-const PRODUCTS = process.env.KITC_PRODUCTS === '1' && LEVEL !== 'E';
+const SQL = process.env.KITC_PRODUCTS === '1';
+const PRODUCTS = SQL && LEVEL !== 'E';
 const OUT = (process.argv[3] || '/tmp/qa/shots') + '/' + LEVEL + '-';
 const BASE = 'http://127.0.0.1:8090/';
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -33,6 +35,40 @@ async function clickAct(c, act, arg) {
   await c.p.locator(sel).first().click();
 }
 async function answer(c, label) { await c.p.locator('[data-ask]', { hasText: label }).first().click(); }
+async function closeOverlays(c) {
+  for (let i = 0; i < 4 && await c.p.locator('.overlay').count(); i++) {
+    await c.p.locator('.overlay [data-act="closeOverlay"]').first().click({ timeout: 3000 }).catch(() => {});
+    await c.p.waitForTimeout(200);
+  }
+}
+// 새 라운드 뉴스레터 팝업: 라운드마다 한 번 뜸
+async function dismissNews(c) {
+  await c.p.waitForSelector('.nl-modal', { timeout: 5000 }).catch(() => {});
+  if (await c.p.locator('.nl-modal').count()) await c.p.locator('.nl-modal .nl-foot [data-act="closeOverlay"]').click();
+  await c.p.waitForFunction(() => !document.querySelector('.nl-modal'), null, { timeout: 3000 });
+}
+// 종목 → 상세 시트에서 바로 매수/매도 담기 (마감 전까지 폰에만)
+async function order(c, k, side, pctBtn) {
+  await closeOverlays(c);
+  if (!(await c.p.locator('.mgroup, .srow[data-act="stock"]').count())) { await clickAct(c, 'tab', 'market'); await c.p.waitForTimeout(250); }
+  if (await c.p.locator('.mgroup').count()) await c.p.locator(`.mgroup [data-arg="${await c.p.evaluate(x => groupOf(x), k)}"]`).click();
+  await c.p.locator(`.srow[data-act="stock"][data-arg="${k}"]`).click();
+  await c.p.waitForSelector('#opQty');
+  await c.p.locator(`.side [data-side="${side}"]`).click();
+  await c.p.locator(`[data-pct="${pctBtn}"]`).click();
+  if (await c.p.locator('#opBtn').isDisabled()) throw new Error(`${c.name}: ${k} ${side} ${pctBtn}% gives 0 shares`);
+  await c.p.locator('#opBtn').click();
+  await c.p.waitForFunction(() => !document.querySelector('#opQty'), null, { timeout: 3000 });
+}
+// [주문 마감] → 대기 화면
+async function finish(c, noOrders) {
+  await closeOverlays(c);
+  if (!(await c.p.locator('#obBtn[data-act="finishOrders"]').count())) { await clickAct(c, 'tab', 'market'); await c.p.waitForTimeout(250); }
+  await c.p.locator('#obBtn[data-act="finishOrders"]').click();
+  if (noOrders) { await c.p.waitForSelector('[data-ask]'); await answer(c, '주문 없이 마감'); }
+  await c.p.waitForFunction(() => isDone(), null, { timeout: 15000 });
+  await c.p.waitForSelector('.wait-card');
+}
 
 try {
   /* ---------- 진행자: 방 만들기 ---------- */
@@ -92,60 +128,77 @@ try {
   await clickAct(host, 'hostRename', cId);
   await host.p.waitForFunction(() => S.players.some(p => p.name === '박서준(3반)'), null, { timeout: 10000 });
 
-  /* ---------- 1라운드 ---------- */
+  /* ---------- 1라운드: 주문은 [주문 마감] 전까지 폰에만 · 모두 마감하면 자동으로 장 열림 ---------- */
   await clickAct(host, 'hostStartGame');
   await waitStage(host, 'round', 1);
   await host.p.waitForTimeout(1500);
   await shot(host, '04-host-round1-paper');
+  // 진행자 1면: 시장 지표를 누르면 큰 설명 창 (초등 지면에는 시장 지표가 없음)
+  const HAS_IND = LEVEL !== 'E';
+  assert.equal(await host.p.locator('.np-ind button.cell').count(), HAS_IND ? 3 : 0, 'three tappable market indicators (none for elementary)');
+  if (HAS_IND) {
+    await host.p.locator('.np-ind button.cell').first().click();
+    await host.p.waitForSelector('.ind-wrap'); await host.p.waitForTimeout(300);
+    await shot(host, '04b-host-indicator');
+    await clickAct(host, 'closeOverlay');
+  }
   await clickAct(host, 'hostTab', 'board'); await host.p.waitForTimeout(500);
   await shot(host, '05-host-round1-board');
   await clickAct(host, 'hostTab', 'paper');
   for (const c of [A, B, C]) await waitStage(c, 'round', 1);
-  await A.p.waitForTimeout(1200);
+  // 새 라운드 뉴스레터(헤드라인만): 라운드마다 한 번
+  await A.p.waitForSelector('.nl-modal', { timeout: 6000 }); await A.p.waitForTimeout(300);
+  await shot(A, '05b-student-newsletter');
+  for (const c of [A, B, C]) await dismissNews(c);
+  assert.equal(await A.p.locator('.np-check, .checklist').count(), 0, 'no pre-investment checklist on the news tab');
   await shot(A, '06-student-news', true);
+  // 시장 지표 설명 → 휴대폰 뒤로 가기는 창만 닫음
+  if (HAS_IND) {
+    await A.p.locator('.np-ind button.cell').nth(1).click();
+    await A.p.waitForSelector('.ind-sheet'); await A.p.waitForTimeout(250);
+    await shot(A, '06b-student-indicator');
+    await A.p.evaluate(() => history.back());
+    await A.p.waitForFunction(() => !document.querySelector('.ind-sheet'), null, { timeout: 3000 });
+    assert.equal(await st(A, () => S.role === 'student' && S.room.stage === 'round'), true, 'back closes only the indicator sheet');
+  }
   await clickAct(A, 'tab', 'market'); await A.p.waitForTimeout(400);
   await shot(A, '07-student-market', true);
-
-  async function order(c, k, side, pctBtn) {
-    if (await c.p.locator('.overlay').count()) await clickAct(c, 'closeOverlay').catch(() => {});
-    if (!(await c.p.locator(`.srow[data-act="stock"][data-arg="${k}"]`).count())) { await clickAct(c, 'tab', 'market'); await c.p.waitForTimeout(300); }
-    await c.p.locator(`.srow[data-act="stock"][data-arg="${k}"]`).click();
-    await c.p.locator(`[data-act="orderSide"][data-arg="${side}"]`).click();
-    await c.p.waitForSelector('#ticket');
-    await c.p.locator(`[data-pct="${pctBtn}"]`).click();
-    await c.p.locator('#tkBtn').click();
-  }
   await clickAct(A, 'stock', 'tech'); await A.p.waitForSelector('#sheetChart'); await A.p.waitForTimeout(500);
-  await A.p.locator('[data-sheet-mode="candle"]').click(); await A.p.waitForTimeout(300);
-  await A.p.hover('#sheetChart', { position: { x: 200, y: 120 } }); await A.p.waitForTimeout(200);
-  await shot(A, '08-student-stock-sheet', true);
-  await clickAct(A, 'closeOverlay');
+  assert.equal(await A.p.locator('[data-sheet-mode]').count(), 0, 'no line/candle switch in the stock sheet');
+  assert.ok(await A.p.locator('.sd-head .sheet-x').isVisible(), 'close button in the sticky sheet header');
+  await shot(A, '08-student-stock-sheet');
+  await A.p.evaluate(() => { const s = document.querySelector('.sheet'); s.scrollTop = s.scrollHeight; }); await A.p.waitForTimeout(200);
+  assert.ok(await A.p.locator('.sd-head .sheet-x').isVisible(), 'close button stays visible after scrolling');
+  await A.p.evaluate(() => history.back());
+  await A.p.waitForFunction(() => !document.querySelector('#opQty'), null, { timeout: 3000 });
+  assert.equal(await st(A, () => S.tab), 'market', 'back closes only the stock sheet');
   await order(A, 'tech', 'buy', 50);
-  await A.p.waitForFunction(() => S.mySub && S.mySub.alloc.tech > 0, null, { timeout: 10000 });
   await order(A, 'elec', 'buy', 50);
-  await A.p.waitForFunction(() => S.mySub && S.mySub.alloc.elec > 0, null, { timeout: 10000 });
+  assert.ok(await st(A, () => S.target.tech > 0 && S.target.elec > 0), 'A has two orders in the basket');
+  assert.equal(await st(A, () => !!(S.mySub && S.mySub.round === 1)), false, 'orders stay on the phone until 주문 마감');
+  await shot(A, '08b-student-market-orders', true);
+  await finish(A);
+  assert.ok(await st(A, () => S.mySub.alloc.tech > 0 && S.mySub.alloc.elec > 0), 'A orders were sent on 주문 마감');
+  await clickAct(A, 'waitAccount').catch(() => {}); await A.p.waitForTimeout(300); await closeOverlays(A);
+  // C: 아무것도 사지 않고 '주문 없이 마감'
+  await finish(C, true);
+  // B: 담기만 하고 아직 마감 안 함
   await order(B, 'pharm', 'buy', 100);
-  await B.p.waitForFunction(() => S.mySub && S.mySub.alloc.pharm > 0, null, { timeout: 10000 });
-  await clickAct(A, 'tab', 'account'); await A.p.waitForTimeout(400);
-  await shot(A, '09-student-account', true);
-  // C: 아무것도 사지 않고 '주문 없이 완료' → 선생님 화면에 주문 낸 학생으로 보임
-  await clickAct(C, 'tab', 'market'); await C.p.waitForTimeout(300);
-  await C.p.locator('#obBtn[data-act="finishOrders"]').click();
-  await C.p.waitForSelector('[data-ask]'); await answer(C, '주문 없이 완료');
-  await C.p.waitForFunction(() => S.mySub && S.mySub.round === 1 && isDone(), null, { timeout: 10000 });
-  await C.p.waitForSelector('#doneCard');
-  await shot(C, '09b-student-done');
-  await host.p.waitForFunction(() => S.subs.length === 3, null, { timeout: 15000 });
+  await host.p.waitForFunction(() => S.subs.length === 2, null, { timeout: 15000 });
+  await host.p.waitForTimeout(400);
   await shot(host, '10-host-round1-progress');
-
-  /* 마감 → 리플레이 */
-  async function closeRound(round, expectAsk = true) {
-    await host.p.locator('#closeBtn').click();
-    if (expectAsk) { await host.p.waitForSelector('[data-ask]'); await answer(host, '마감하고 장 시작'); }
-    await waitStage(host, 'reveal', round, 40000);
+  if (SQL) {
+    // 마감한 친구 실시간 목록 (v5.3 SQL)
+    await A.p.waitForFunction(() => document.querySelectorAll('.wlist .wp').length === 3 && document.querySelectorAll('.wlist .wp.done').length === 2, null, { timeout: 15000 });
+    log('student done-list shows 2/3');
+  } else {
+    assert.match(await A.p.textContent('.wait-card'), /선생님 화면/, 'without the SQL the wait screen points to the teacher screen');
   }
-  await closeRound(1, false);
-  log('round 1 revealed');
+  await shot(A, '09-student-wait', true);
+  await finish(B);
+  // 마지막 학생이 마감하면 진행자가 누르지 않아도 장이 열림
+  await waitStage(host, 'reveal', 1, 40000);
+  log('round 1 auto-advanced when everyone closed');
   await host.p.waitForTimeout(3500);
   await shot(host, '11-host-replay-mid');
   await A.p.waitForFunction(() => S.room.stage === 'reveal', null, { timeout: 15000 });
@@ -160,13 +213,46 @@ try {
   await A.p.waitForSelector('.big-result .v', { timeout: 20000 }); await A.p.waitForFunction(() => !document.getElementById('srp'), null, { timeout: 20000 });
   await shot(A, '15-student-result', true);
 
-  /* ---------- 2라운드: 보유 이어짐 + 속보 ---------- */
+  /* ---------- 2라운드: 보유 이어짐 + 속보 뒤 주문 고치기 + 진행자 마감 때 담아 둔 주문 자동 접수 ---------- */
   await clickAct(host, 'hostNext');
   await waitStage(host, 'round', 2);
-  for (const c of [A, B, C]) await waitStage(c, 'round', 2);
-  await A.p.waitForTimeout(800);
+  for (const c of [A, B, C]) { await waitStage(c, 'round', 2); await dismissNews(c); }
   const aHold = await st(A, () => ({ ...S.holdings }));
   assert.ok(aHold.tech > 0 && aHold.elec > 0, 'A carries tech+elec into round 2');
+  await clickAct(A, 'tab', 'market'); await A.p.waitForTimeout(300);
+  assert.ok(await A.p.locator('.my-stocks .mrow').count() >= 2, 'held stocks are listed at the top of the market tab');
+  assert.ok(await A.p.locator('.srow.held').count() >= 1, 'held rows are highlighted');
+  await order(A, 'tech', 'sell', 50);
+  if (PRODUCTS) {
+    assert.ok(await A.p.locator('.mgroup [data-arg="etf"]').count(), 'ETF group is shown to students');
+    await order(A, 'etf', 'buy', 50);
+    log('student put ETF in the basket');
+  } else assert.equal(await A.p.locator('.mgroup').count(), 0, 'no product groups without the products flag');
+  await shot(A, '15b-student-market-r2', true);
+  await finish(A);
+  // B: 팔고 사기만 담고 [주문 마감]은 누르지 않음
+  assert.ok((await st(B, () => S.holdings.pharm)) > 0, 'B carries pharm');
+  assert.ok((await st(B, () => cashAfter())) < 60000, 'B has almost no cash before selling');
+  await order(B, 'pharm', 'sell', 100);
+  await order(B, 'bank', 'buy', 100);
+  assert.equal(await st(B, () => !!(S.mySub && S.mySub.round === 2)), false, 'B has not sent anything yet');
+  // A: 창이 닫혔다가 같은 폰으로 QR을 다시 찍음 → 이름 입력 없이 이어짐
+  const aPid = await st(A, () => S.playerId);
+  await A.p.goto('about:blank'); await A.p.goto(BASE + '#/play?code=' + code);
+  await A.p.waitForFunction(id => S.playerId === id && S.room && S.room.stage === 'round' && S.room.round === 2, aPid, { timeout: 15000 });
+  await closeOverlays(A);
+  await A.p.waitForSelector('.wait-card', { timeout: 10000 });
+  log('same-phone QR resume ok (still closed)');
+  // C: '이 기기에서 게임 나가기' 후 같은 이름으로 다시 입장 → 같은 참가자로 이어짐
+  const cPid = await st(C, () => S.playerId);
+  await closeOverlays(C);
+  await C.p.evaluate(() => document.querySelector('[data-act="studentLeave"]').click()); await answer(C, '나가기');
+  await C.p.waitForFunction(() => !S.playerId, null, { timeout: 5000 });
+  await C.p.goto(BASE + '#/play?code=' + code); await C.p.waitForSelector('#joinName');
+  await C.p.fill('#joinName', '박서준(3반)'); await C.p.click('#joinBtn');
+  await C.p.waitForFunction(id => S.playerId === id && S.room && S.room.round === 2, cPid, { timeout: 15000 });
+  await closeOverlays(C);
+  log('leave + same-name rejoin ok');
   const hasBrk2 = await st(host, () => !!(LV.BREAKING && LV.BREAKING[2]));
   if (hasBrk2) {
     await host.p.locator('[data-act="hostBreaking"]').first().click();
@@ -174,66 +260,48 @@ try {
     await host.p.waitForSelector('.breaking-modal', { timeout: 10000 });
     await shot(host, '16-host-breaking');
     await shot(A, '17-student-breaking');
-    await A.p.locator('.breaking-modal [data-act="closeOverlay"]').click();
+    // 이미 마감한 학생: [그대로 두기] [주문 고치기]
+    await A.p.locator('.breaking-modal [data-act="editOrders"]').click();
     await host.p.locator('.breaking-modal [data-act="closeOverlay"]').click();
+    for (const c of [B, C]) { await c.p.waitForSelector('.breaking-modal', { timeout: 10000 }); await c.p.locator('.breaking-modal [data-act="closeOverlay"]').click(); }
+  } else {
+    await A.p.locator('.wait-orders [data-act="editOrders"]').click();
   }
-  // A: 창이 닫혔다가 같은 폰으로 QR을 다시 찍음 → 이름 입력 없이 이어짐
-  const aPid = await st(A, () => S.playerId);
-  await A.p.goto('about:blank'); await A.p.goto(BASE + '#/play?code=' + code);
-  await A.p.waitForFunction(id => S.playerId === id && S.room && S.room.stage === 'round' && S.room.round === 2, aPid, { timeout: 15000 });
-  if (await A.p.locator('.breaking-modal').count()) await A.p.locator('.breaking-modal [data-act="closeOverlay"]').click();
-  log('same-phone QR resume ok');
-  // C: '이 기기에서 게임 나가기' 후 같은 이름으로 다시 입장 → 같은 참가자로 이어짐
-  const cPid = await st(C, () => S.playerId);
-  if (await C.p.locator('.breaking-modal').count()) await C.p.locator('.breaking-modal [data-act="closeOverlay"]').click();
-  await C.p.evaluate(() => document.querySelector('[data-act="studentLeave"]').click()); await answer(C, '나가기');
-  await C.p.waitForFunction(() => !S.playerId, null, { timeout: 5000 });
-  await C.p.goto(BASE + '#/play?code=' + code); await C.p.waitForSelector('#joinName');
-  await C.p.fill('#joinName', '박서준(3반)'); await C.p.click('#joinBtn');
-  await C.p.waitForFunction(id => S.playerId === id && S.room && S.room.round === 2, cPid, { timeout: 15000 });
-  log('leave + same-name rejoin ok');
-  await order(A, 'tech', 'sell', 50);
-  await A.p.waitForFunction(() => S.mySub && S.mySub.round === 2, null, { timeout: 10000 });
-  if (PRODUCTS) {
-    assert.ok(await A.p.locator('.stock-list.prods .srow[data-arg="etf"]').count(), 'ETF list is shown to students');
-    await order(A, 'etf', 'buy', 50);
-    await A.p.waitForFunction(() => S.mySub && S.mySub.round === 2 && S.mySub.alloc.etf > 0, null, { timeout: 10000 });
-    log('student bought ETF');
-  } else assert.equal(await A.p.locator('.stock-list.prods').count(), 0, 'no ETF list without the products flag');
-  assert.ok((await st(B, () => S.holdings.pharm)) > 0, 'B carries pharm');
-  assert.ok((await st(B, () => cashAfter())) < 60000, 'B has almost no cash before selling');
-  await order(B, 'pharm', 'sell', 100);
-  await B.p.waitForFunction(() => S.mySub && S.mySub.round === 2 && !S.mySub.alloc.pharm, null, { timeout: 10000 });
-  await order(B, 'bank', 'buy', 100);
-  await B.p.waitForFunction(() => S.mySub && S.mySub.round === 2 && S.mySub.alloc.bank > 0, null, { timeout: 10000 });
-  await host.p.waitForFunction(() => S.subs.length === 2, null, { timeout: 15000 });
-  await closeRound(2);
+  await A.p.waitForSelector('.edit-note');
+  assert.equal(await st(A, () => isDone()), false, 'editing reopens the order screen');
+  const techBeforeEdit = await st(A, () => S.target.tech);
+  await order(A, 'tech', 'sell', 25);
+  await shot(A, '17b-student-editing', true);
+  await finish(A);
+  assert.ok(await A.p.evaluate(t => S.mySub.round === 2 && S.mySub.alloc.tech < t, techBeforeEdit), 'the edit after closing was sent');
+  log('student edited orders after closing');
+  await host.p.waitForFunction(() => S.subs.length === 1, null, { timeout: 15000 });
+  // 진행자가 마감: B가 담아 둔 주문은 자동으로 접수돼야 함
+  await host.p.locator('#closeBtn').click();
+  await host.p.waitForSelector('[data-ask]'); await answer(host, '마감하고 장 시작');
+  await waitStage(host, 'reveal', 2, 40000);
   await host.p.waitForSelector('#rpResults:not([hidden])', { timeout: 25000 });
+  log('round 2 closed by host');
 
-  /* ---------- 3라운드: 연결 끊긴 상태에서 주문 → 자동 재전송 ---------- */
+  /* ---------- 3라운드: 연결 끊긴 채 [주문 마감] → 시간 끝나기 전 자동 재전송 → 시간 끝나면 자동으로 장 열림 ---------- */
   await clickAct(host, 'hostNext');
   await waitStage(host, 'round', 3);
-  for (const c of [A, B, C]) await waitStage(c, 'round', 3);
-  await A.p.waitForTimeout(600);
+  for (const c of [A, B, C]) { await waitStage(c, 'round', 3); await dismissNews(c); }
   aOffline = true;
   await order(A, 'hwa', 'buy', 100);
+  await A.p.locator('#obBtn[data-act="finishOrders"]').click();
   await A.p.waitForTimeout(2500);
-  assert.equal(await st(A, () => pendingOrders()), true, 'A has an unsent order while offline');
+  assert.equal(await st(A, () => pendingOrders() && !isDone()), true, 'A still has the unsent order while offline');
   aOffline = false;
   // 진행자가 10초 타이머를 걸면 마감 직전에 자동 재전송
   await host.p.evaluate(() => API.updateRoom({ deadline: new Date(CLOCK.now() + 9000).toISOString() }));
   await A.p.waitForFunction(() => !pendingOrders() && S.mySub && S.mySub.round === 3 && S.mySub.alloc.hwa > 0, null, { timeout: 25000 });
   log('offline order re-sent');
-  await host.p.waitForFunction(() => { const ms = remainMs(); return ms != null && ms <= 0; }, null, { timeout: 15000 });
-  // 이 라운드에 속보가 있으면 남은 1분 안에 저절로 떴어야 함
-  if (await st(host, () => !!(LV.BREAKING && LV.BREAKING[3]))) {
-    assert.ok(await st(host, () => !!S.brkSeen[3]), 'breaking news fired automatically in the last minute');
-    for (const c of [host, A, C]) if (await c.p.locator('.breaking-modal').count()) await c.p.locator('.breaking-modal [data-act="closeOverlay"]').click();
-  }
-  await host.p.locator('#closeBtn').click();
-  const brk3 = await st(host, () => !!(LV.BREAKING && LV.BREAKING[3]) && !S.brkSeen[3]);
-  if (brk3) { await host.p.waitForSelector('[data-ask]'); await answer(host, '속보 없이 마감'); }
-  await waitStage(host, 'reveal', 3, 40000);
+  // 시간이 끝나면 진행자가 누르지 않아도 장이 열림 (속보가 있는 라운드면 마지막 1분 안에 저절로 떴어야 함)
+  await waitStage(host, 'reveal', 3, 45000);
+  if (await st(host, () => !!(LV.BREAKING && LV.BREAKING[3]))) assert.ok(await st(host, () => !!S.brkSeen[3]), 'breaking news fired automatically in the last minute');
+  for (const c of [host, A, C]) await closeOverlays(c);
+  log('round 3 opened when the timer ran out');
 
   /* ---------- 재입장 코드: B가 다른 폰으로 ---------- */
   await host.p.waitForSelector('#rpResults:not([hidden])', { timeout: 25000 });
@@ -267,21 +335,18 @@ try {
   // 진행자 화면 새로고침 → 그대로 이어짐
   await host.p.reload(); await waitStage(host, 'round', 4);
   log('host reload resume ok');
-  await waitStage(B2, 'round', 4); await B2.p.waitForTimeout(500);
+  await waitStage(B2, 'round', 4); await dismissNews(B2);
+  for (const c of [A, C]) await dismissNews(c);
   await order(B2, 'bank', 'sell', 100);
-  await B2.p.waitForFunction(() => S.mySub && S.mySub.round === 4 && !S.mySub.alloc.bank, null, { timeout: 10000 });
   await order(B2, 'tech', 'buy', 50);
-  await B2.p.waitForFunction(() => S.mySub && S.mySub.round === 4 && S.mySub.alloc.tech > 0, null, { timeout: 10000 });
-  if (PRODUCTS) {
-    await order(B2, 'lev', 'buy', 100);
-    await B2.p.waitForFunction(() => S.mySub && S.mySub.round === 4 && S.mySub.alloc.lev > 0, null, { timeout: 10000 });
-    log('student bought leverage');
-  }
+  if (PRODUCTS) { await order(B2, 'lev', 'buy', 100); log('student put leverage in the basket'); }
+  await finish(B2);
+  assert.ok(await st(B2, () => S.mySub.round === 4 && !S.mySub.alloc.bank && S.mySub.alloc.tech > 0), 'B2 orders were sent');
   await host.p.waitForFunction(() => S.subs.length >= 1, null, { timeout: 15000 });
   await host.p.locator('#closeBtn').click();
   const brk4 = await st(host, () => !!(LV.BREAKING && LV.BREAKING[4]) && !S.brkSeen[4]);
   if (brk4) { await host.p.waitForSelector('[data-ask]'); await answer(host, '속보 없이 마감'); }
-  await host.p.waitForSelector('[data-ask]', { timeout: 5000 }).then(() => answer(host, '마감하고 장 시작')).catch(() => {});
+  else { await host.p.waitForSelector('[data-ask]', { timeout: 5000 }).then(() => answer(host, '마감하고 장 시작')).catch(() => {}); }
   // 정산 도중 진행자 기기가 끊겼다가 새로고침 → 저절로 이어서 정산
   await host.p.waitForFunction(() => S.room && S.room.stage !== 'round', null, { timeout: 20000 });
   hostOffline = true; await host.p.waitForTimeout(300);
@@ -319,6 +384,9 @@ try {
   assert.equal(a2.alloc.elec, a1.alloc.elec, 'A kept elec untouched in round 2 (carry-over)');
   assert.ok(a2.alloc.tech < a1.alloc.tech, 'A sold some tech in round 2');
   const a4 = subs.find(s => s.player_id === aId && s.round === 4), a3 = subs.find(s => s.player_id === aId && s.round === 3);
+  const b2 = subs.find(s => s.player_id === bId && s.round === 2);
+  assert.ok(b2.alloc.bank > 0 && !b2.alloc.pharm, 'B never pressed 주문 마감 in round 2 → the basket was sent when the host closed');
+  assert.ok(a2.alloc.tech < techBeforeEdit, 'A edit after closing was kept');
   assert.deepEqual(a4.alloc, a3.alloc, 'A sent nothing in round 4 -> holdings carried');
   // 정산 손익 = 앱 엔진으로 다시 계산한 값 (ETF·채권 포함)
   for (const s of subs) {
@@ -349,7 +417,10 @@ try {
   await waitStage(A, 'round', 1);
   // A는 지난 판 보유 주식 없이 200만원 현금으로 새 판을 시작해야 함
   await A.p.waitForFunction(() => S.targetRound === 1 && Object.keys(S.holdings).length === 0 && myBalance() === 2000000, null, { timeout: 10000 });
-  log('restart ok');
+  // 새 판 1라운드도 모두 마감하면 저절로 열려야 함 (지난 판 1라운드를 자동으로 연 기록이 남아 있으면 안 됨)
+  for (const c of [A, B2, C]) { await waitStage(c, 'round', 1); await dismissNews(c); await finish(c, true); }
+  await waitStage(host, 'reveal', 1, 40000);
+  log('restart ok (round 1 auto-advanced again)');
 } catch (e) {
   console.error('E2E FAILED:', e);
   process.exitCode = 1;

@@ -1,8 +1,8 @@
 /* =============================================================================
    코스피 인 더 클래스 — 코스피일보 (주머니경제 신문 지면)
-   · 학생 폰: 한 장짜리 신문 지면 (제호 → 시장 지표 → 머리기사 → 투자 전 체크 → 기사들 → 용어)
-   · 진행자 화면: 같은 지면을 넓게 펼친 1면
-   · 삽화는 ILLUST(동판화 SVG), 인포그래픽은 기사에 나온 숫자만 그립니다(주가 정답과 무관)
+   · 학생 폰: 한 장짜리 신문 지면 (제호 → 시장 지표(누르면 설명) → 머리기사 → 기사들 → 용어)
+   · 진행자 화면: 같은 지면을 넓게 펼친 1면 · 새 라운드 뉴스레터(헤드라인만)
+   · 삽화는 ILLUST(픽셀 도트), 인포그래픽은 기사에 나온 숫자만 그립니다(주가 정답과 무관)
    ============================================================================= */
 const PAPER = (() => {
   const T = '#224A45', T2 = '#4F6964', APR = '#F08A5D', MINT = '#42B89E';
@@ -80,13 +80,25 @@ const PAPER = (() => {
       <div class="np-tagline"><span>주머니경제 · 경제 뉴스 스크랩</span></div>
     </header><div class="np-dbl"></div>`;
   }
+  /* 시장 지표 3칸: 누르면 설명 (학생·진행자 모두) */
   function indicators(L, r) {
     const m = L.ROUNDS[r].macro; if (!m) return '';
-    return `<div class="np-ind"><div class="lab"><b>시장 지표</b><small>${shortDate(L, r)}</small></div>
-      ${m.map(([a, b, c]) => `<div class="cell"><small>${esc(a)}</small><b>${esc(b)}</b><i class="${dirOf(c)}">${esc(c)}</i></div>`).join('')}</div>`;
+    return `<div class="np-ind"><div class="lab"><b>시장 지표</b><small>${shortDate(L, r)}</small><span class="tap">눌러서 알아보기</span></div>
+      ${m.map(([a, b, c], i) => `<button class="cell" data-act="indicator" data-arg="${r}|${i}" aria-label="${esc(a)} ${esc(b)} ${esc(c)} 설명 보기"><small>${esc(a)}</small><b>${esc(b)}</b><i class="${dirOf(c)}">${esc(c)}</i></button>`).join('')}</div>`;
   }
-  function checklist(L) {
-    return `<aside class="np-check" aria-label="투자 전 체크"><h4>투자 전 체크</h4><ol>${L.guide.map((g, i) => `<li><em>${String(i + 1).padStart(2, '0')}</em><span>${esc(g)}</span></li>`).join('')}</ol></aside>`;
+  /* 지표 설명 창 */
+  function indicatorSheet(L, r, i) {
+    const [label, value, change] = L.ROUNDS[r].macro[i], kind = LEARN.kindOf(label); if (!kind) return '';
+    const g = LEARN.IND[kind], d = dirOf(change), deep = L.code === 'H';
+    return `<div class="ind-sheet">
+      <div class="ind-top"><span class="ind-ic ${kind}">${ILLUST.icon(kind)}</span><div><small>시장 지표 · ${esc(g.short)}</small><h3>${esc(g.title)}</h3></div></div>
+      <div class="ind-now ${d}"><div><small>${shortDate(L, r)} 기준</small><b>${esc(value)}</b><i>${esc(change)}</i></div><p>${esc(LEARN.readNow(kind, label, value, change))}</p></div>
+      <dl class="ind-dl"><div><dt>무엇인가요?</dt><dd>${esc(g.what)}</dd></div><div><dt>누가 어떻게 정하나요?</dt><dd>${esc(g.who)}</dd></div>
+        <div class="${d === 'down' ? 'dim' : ''}"><dt>${kind === 'fx' ? '환율이 오르면' : kind === 'rate' ? '금리를 올리면' : kind === 'oil' ? '유가가 오르면' : '물가가 빨리 오르면'}</dt><dd>${esc(g.up)}</dd></div>
+        <div class="${d === 'up' ? 'dim' : ''}"><dt>${kind === 'fx' ? '환율이 내리면' : kind === 'rate' ? '금리를 내리면' : kind === 'oil' ? '유가가 내리면' : '물가가 천천히 오르면'}</dt><dd>${esc(g.down)}</dd></div></dl>
+      <h4 class="ind-h">주식과 채권에는?</h4><ul class="ind-eff">${g.effects.map(([a, b]) => `<li><b>${esc(a)}</b><span>${esc(b)}</span></li>`).join('')}</ul>
+      ${deep ? `<p class="ind-deep"><b>더 알아보기</b> ${esc(g.deeper)}</p>` : ''}
+      <p class="ind-rem">${esc(g.remember)}</p></div>`;
   }
   function terms(L, r) {
     const t = L.NEWS[r].terms || []; if (!t.length) return '';
@@ -94,7 +106,7 @@ const PAPER = (() => {
   }
   function article(L, r, it, opts = {}) {
     const kind = opts.lead ? 'lead' : 'sm';
-    const fig = `<figure class="np-fig">${ILLUST.svg(ILLUST.keyFor(it), { crop: !opts.lead || opts.cropLead })}</figure>`;
+    const fig = `<figure class="np-fig">${ILLUST.svg(ILLUST.keyFor(it), opts.lead ? { crop: !!opts.cropLead } : { square: true })}</figure>`;
     const by = it.breaking ? '<span>코스피일보 호외</span>' : `<span>코스피일보${it.page ? ' · ' + esc(it.page) : ''}</span>${it.by ? `<span>${esc(it.by)} 기자</span>` : ''}`;
     return `<article class="np-art ${kind} ${it.breaking ? 'breaking' : ''}">
       <div class="np-top"><span class="np-sec">${esc(it.breaking ? '속보' : it.sec)}</span><span class="np-by">${by}</span></div>
@@ -116,7 +128,6 @@ const PAPER = (() => {
       ${masthead(L, r)}${indicators(L, r)}${L.ROUNDS[r].macro ? '<div class="np-dbl"></div>' : ''}
       ${brk ? article(L, r, brk, opts) : ''}
       ${article(L, r, items[li], { ...opts, lead: true })}
-      ${opts.guide !== false ? checklist(L) : ''}
       ${items.filter((_, i) => i !== li).map(it => article(L, r, it, opts)).join('')}
       ${terms(L, r)}
       <footer class="np-foot"><span>자료=KITC리서치</span><span>그래픽=코스피일보</span></footer>
@@ -130,18 +141,33 @@ const PAPER = (() => {
     return `<div class="front np paper">
       ${masthead(L, r, { wide: true })}
       ${brk ? `<div class="np-band"><span>속보</span><b>${esc(brk.hd)}</b></div>` : ''}
-      <div class="front-top">${article(L, r, items[li], { lead: true, cropLead: true })}<div class="front-side">${indicators(L, r)}${checklist(L)}</div></div>
+      <div class="front-top">${article(L, r, items[li], { lead: true, cropLead: true })}<div class="front-side">${indicators(L, r)}${frontBriefs(L, r)}</div></div>
       <div class="np-dbl"></div>
       <div class="front-cols">${rest.map(it => article(L, r, it)).join('')}${terms(L, r)}</div>
     </div>`;
   }
-  function breakingModal(L, r) {
+  /* 진행자 1면 옆: 오늘의 기사 제목 (지표 아래) */
+  function frontBriefs(L, r) {
+    const items = L.NEWS[r].items, li = leadIndex(items);
+    return `<aside class="np-briefs"><h4>오늘의 기사</h4><ol>${items.filter((_, i) => i !== li).map(it => `<li><span class="np-sec">${esc(it.sec)}</span>${esc(it.hd)}</li>`).join('')}</ol></aside>`;
+  }
+  function breakingModal(L, r, opts = {}) {
     const b = L.BREAKING[r];
+    const btns = opts.done ? `<div class="row mt-m" style="gap:8px"><button class="btn line lg grow" data-act="closeOverlay">그대로 두기</button><button class="btn primary lg grow" data-act="editOrders">주문 고치기</button></div>`
+      : `<button class="btn primary lg block mt-m" data-act="closeOverlay">확인하고 주문 다시 보기</button>`;
     return `<div class="breaking-modal" role="alertdialog" aria-labelledby="brk-hd">
       <div class="bh"><span class="siren"></span>속보</div>
       <div class="bb np paper"><div class="np-meta"><span>코스피일보 호외</span><span>${dateText(L, r)}</span></div>
-        <h3 class="np-hd" id="brk-hd">${esc(b.hd)}</h3><div class="np-bd"><p>${linkify(b.bd, false)}</p></div>
-        <button class="btn primary lg block mt-m" data-act="closeOverlay">확인하고 주문 다시 보기</button></div></div>`;
+        <h3 class="np-hd" id="brk-hd">${esc(b.hd)}</h3><div class="np-bd"><p>${linkify(b.bd, false)}</p></div>${btns}</div></div>`;
   }
-  return { scrapbook, frontPage, breakingModal, article, gfx, dateText, esc, linkify };
+  /* 새 라운드 뉴스레터: 헤드라인만 */
+  function newsletter(L, r) {
+    const items = L.NEWS[r].items, li = leadIndex(items), order = [items[li], ...items.filter((_, i) => i !== li)];
+    return `<div class="nl-modal np paper" role="dialog" aria-modal="true" aria-labelledby="nl-h">
+      <div class="nl-top"><span class="nl-badge">${r}라운드</span><span class="nl-date">${dateText(L, r)}</span><button class="sheet-x" data-act="closeOverlay" aria-label="닫기">×</button></div>
+      <div class="nl-mast"><span class="nl-ill">${ILLUST.svg(ILLUST.keyFor(items[li]), { crop: true })}</span><div><small>코스피일보 뉴스레터</small><h2 id="nl-h">오늘의 헤드라인</h2></div></div>
+      <ol class="nl-list">${order.map((it, i) => `<li class="${i === 0 ? 'lead' : ''}"><span class="np-sec">${esc(it.sec)}</span><b>${esc(it.hd)}</b></li>`).join('')}</ol>
+      <div class="nl-foot"><button class="btn line lg" data-act="closeOverlay">닫기</button><button class="btn primary lg grow" data-act="newsletterRead">기사 자세히 읽기</button></div></div>`;
+  }
+  return { scrapbook, frontPage, breakingModal, newsletter, indicatorSheet, article, gfx, dateText, esc, linkify };
 })();

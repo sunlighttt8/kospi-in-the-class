@@ -64,6 +64,12 @@ function soloSubmit(alloc, spent) {
   if (i >= 0) LOCAL.subs[i] = row; else LOCAL.subs.push(row);
   soloSave(); S.mySub = { ...row }; return true;
 }
+/* 주문 마감 뒤: AI 투자자는 바로 마감 → 잠깐 보여 주고 장을 엶 (속보가 남았으면 속보부터) */
+let soloWaitT = null;
+function soloAfterClose() {
+  clearTimeout(soloWaitT);
+  soloWaitT = setTimeout(() => { if (S.mode === 'solo' && S.room && S.room.stage === 'round' && isDone()) ACT.soloOpen(); }, reduceMotion() ? 300 : 2600);
+}
 function soloClock() {
   if (S.mode !== 'solo' || !S.room || S.room.stage !== 'round') return;
   const ms = remainMs(); if (ms != null && ms <= 0 && !soloOpening) ACT.soloOpen(true);
@@ -72,8 +78,8 @@ let soloOpening = false;
 ACT.soloOpen = async auto => {
   if (soloOpening || !S.room || S.room.stage !== 'round') return;
   const r = S.room.round;
-  if (LV.BREAKING && LV.BREAKING[r] && !S.brkSeen[r]) {          // 장 시작 직전 속보 → 주문을 고칠 기회
-    S.brkSeen[r] = true; soloSave(); LOCAL.room.deadline = new Date(CLOCK.now() + 60000).toISOString(); soloSync(); showBreaking(r); return;
+  if (LV.BREAKING && LV.BREAKING[r] && !S.brkSeen[r]) {          // 장 시작 직전 속보 → 주문을 고칠 기회 (1분)
+    S.brkSeen[r] = true; soloSave(); LOCAL.room.deadline = new Date(CLOCK.now() + 60000).toISOString(); soloSync(); lastSig = ''; paint(true); showBreaking(r); return;
   }
   if (pendingOrders()) await sendOrders(false, true);
   soloOpening = true;
@@ -133,7 +139,7 @@ function demoSync() {
 }
 function demoRoundStart(r) {
   const now = Date.now(); demoPlan = {};
-  LOCAL.players.forEach(p => { if (Math.random() < 0.92) demoPlan[p.id] = now + 1500 + Math.random() * 11000; });
+  LOCAL.players.forEach(p => { if (Math.random() < 0.92) demoPlan[p.id] = now + 2500 + Math.random() * 35000; });   // 모두 마감하면 자동으로 장이 열리니, 미리 보기도 실제 수업처럼 천천히
 }
 function demoTick() {
   if (S.mode !== 'demo') { clearInterval(demoTimer); demoTimer = null; return; }
@@ -148,5 +154,5 @@ function demoTick() {
       LOCAL.subs.push({ room_id: S.roomId, player_id: id, round: R.round, alloc: a, invested: EN.costOf(a, R.round), gain: 0, end_balance: 0 });
     });
   }
-  demoSync(); paint();
+  demoSync(); paint(); if (R.stage === 'round') hostAutoAdvance();
 }

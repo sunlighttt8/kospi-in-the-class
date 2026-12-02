@@ -30,14 +30,19 @@ const vibrate = p => { try { navigator.vibrate && navigator.vibrate(p); } catch 
 /* ---------- 토스트 ---------- */
 function toast(msg, ms = 2200) {
   const box = $('toasts'); if (!box) return;
-  while (box.children.length >= 2) box.firstChild.remove();
+  while (box.children.length) box.firstChild.remove();  // 한 번에 하나만: 새 알림이 이전 알림을 바꿔요
   const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg;
   box.appendChild(d); setTimeout(() => d.remove(), ms);
 }
 
 /* ---------- 오버레이(바텀시트·모달) ---------- */
+/* 오버레이(시트·창)
+   · back: true 인 창은 브라우저 기록을 한 칸 쌓아, 휴대폰 뒤로 가기를 누르면 이 창만 닫혀요.
+   · 창을 바꿔 열면 그 한 칸을 그대로 이어 씀(기록이 쌓이지 않게). */
+let OV_HIST = false, OV_SKIP_POP = 0;
 function openOverlay(html, opt = {}) {
-  closeOverlay(true);
+  const keepHist = OV_HIST;
+  closeOverlay(true, true);
   const root = $('overlay');
   const d = document.createElement('div');
   d.className = 'overlay' + (opt.center ? ' ov-center' : '') + (opt.wide ? ' ov-wide ov-center' : '');
@@ -46,17 +51,26 @@ function openOverlay(html, opt = {}) {
   d.addEventListener('click', e => { if (e.target === d && opt.dismiss !== false) closeOverlay(); });
   root.appendChild(d);
   OVERLAY = { el: d, kind: opt.kind || '', onClose: opt.onClose || null, arg: opt.arg };
+  if (opt.back && !keepHist) { try { history.pushState({ kitcOverlay: 1 }, ''); OV_HIST = true; } catch (e) {} }
+  else if (!opt.back && keepHist) dropOverlayHist();
   document.body.style.overflow = 'hidden';
   const f = d.querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 60);
   return d;
 }
 let OVERLAY = null;
-function closeOverlay(silent) {
+function dropOverlayHist() { if (!OV_HIST) return; OV_HIST = false; if (!(history.state && history.state.kitcOverlay)) return; OV_SKIP_POP++; try { history.back(); } catch (e) { OV_SKIP_POP--; } }
+function closeOverlay(silent, replacing) {
   const root = $('overlay'); if (!root) return;
   const prev = OVERLAY; OVERLAY = null;
   root.innerHTML = ''; document.body.style.overflow = '';
+  if (!replacing) dropOverlayHist();
   if (prev && prev.onClose && !silent) prev.onClose();
 }
+/* 휴대폰 뒤로 가기: 열린 창만 닫고 화면은 그대로 */
+window.addEventListener('popstate', () => {
+  if (OV_SKIP_POP) { OV_SKIP_POP--; return; }
+  if (OV_HIST) { OV_HIST = false; if (OVERLAY) { const prev = OVERLAY; OVERLAY = null; $('overlay').innerHTML = ''; document.body.style.overflow = ''; if (prev.onClose) prev.onClose(); } }
+});
 /* 브라우저 confirm 대신 쓰는 확인창 (화면을 멈추지 않아 폴링이 계속됨) */
 function ask(title, body, buttons = [{ label: '취소', value: false, style: 'line' }, { label: '확인', value: true, style: 'primary' }]) {
   return new Promise(resolve => {
