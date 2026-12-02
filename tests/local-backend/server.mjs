@@ -21,7 +21,7 @@ const pool = new pg.Pool({
 });
 
 const TABLES = new Set(['invest_rooms', 'invest_players', 'invest_submissions']);
-const RPCS = new Set(['issue_rejoin_code', 'claim_player']);
+const RPCS = new Set(['issue_rejoin_code', 'claim_player', 'kitc_features']);
 const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', 'columns']);
 const IDENT = /^[a-z_][a-z0-9_]*$/;
 const OPS = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=', like: 'like', ilike: 'ilike' };
@@ -216,7 +216,9 @@ async function handleRpc(req, res, fn) {
   const args = [];
   const named = Object.entries(body).map(([k, v]) => { args.push(jsonParam(v)); return `${ident(k)} := $${args.length}`; });
   const sql = `select to_json(public.${ident(fn)}(${named.join(', ')})) as body`;
-  const out = await withAnon(req, async c => (await c.query(sql, args)).rows[0].body);
+  let out;
+  try { out = await withAnon(req, async c => (await c.query(sql, args)).rows[0].body); }
+  catch (e) { if (e.code === '42883') throw apiError(404, 'PGRST202', 'Could not find the function public.' + fn + ' in the schema cache'); throw e; }   // 운영 PostgREST처럼: 없는 함수는 404
   return send(res, 200, out === undefined ? null : JSON.stringify(out));
 }
 

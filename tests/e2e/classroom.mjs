@@ -2,10 +2,12 @@
 // production schema. Plays all 4 rounds with orders, carry-over holdings, breaking news, an offline
 // order that is re-sent, a rejoin code, a rename, and checks every balance in the database.
 // Usage: node e2e/classroom.mjs [level=M] [shotsDir]
+//   KITC_PRODUCTS=1 → ETF·채권을 켠 방 (로컬 DB에 supabase/2026-12-02-v5.2-products.sql 적용 후)
 import assert from 'node:assert/strict';
 import { startStatic, wire, launch, devices, resetDb, dump } from './harness.mjs';
 
 const LEVEL = process.argv[2] || 'M';
+const PRODUCTS = process.env.KITC_PRODUCTS === '1' && LEVEL !== 'E';
 const OUT = (process.argv[3] || '/tmp/qa/shots') + '/' + LEVEL + '-';
 const BASE = 'http://127.0.0.1:8090/';
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -38,14 +40,27 @@ try {
   const host = await newClient('host', { viewport: { width: 1440, height: 900 } }, () => hostOffline);
   await host.p.goto(BASE);
   await clickAct(host, 'hostStart');
+  await host.p.waitForSelector('.dash');                       // 내 게임 목록 (진행자 첫 화면)
+  await shot(host, '00-host-dashboard');
+  await clickAct(host, 'hostNewGame');
   await host.p.waitForSelector('.level-cards');
   await clickAct(host, 'pickLevel', LEVEL);
+  await host.p.waitForFunction(() => FEATURES.checked, null, { timeout: 10000 });
+  if (LEVEL !== 'E') {
+    const sw = host.p.locator('.prod-opt .switch');
+    assert.equal(await sw.isDisabled(), !PRODUCTS, PRODUCTS ? 'products switch is enabled once the server allows it' : 'products switch is disabled without the server update');
+    if (PRODUCTS) assert.equal(await sw.getAttribute('aria-checked'), 'true', 'products are on by default');
+  }
   await shot(host, '01-host-setup');
   await clickAct(host, 'createRoom');
   await waitStage(host, 'lobby');
   const code = await st(host, () => S.roomCode);
-  assert.equal(code.length, 6); assert.equal(code[0], LEVEL);
-  log('room', code);
+  assert.match(code, /^[2-9]{6}$/, 'entry code is 6 digits');
+  assert.equal(await st(host, () => levelFromCode(S.roomCode)), LEVEL, 'level is encoded in the entry code');
+  assert.equal(await st(host, () => productsFromCode(S.roomCode)), PRODUCTS, 'products flag is encoded in the entry code');
+  assert.ok(await st(host, () => gameList().some(g => g.roomId === S.roomId && g.ch > 0)), 'new game is listed with a channel number');
+  assert.ok(await host.p.locator('.ch-badge').count(), 'lobby shows the channel number');
+  log('room', code, PRODUCTS ? '(ETF·채권)' : '');
 
   /* ---------- 학생 3명 입장 ---------- */
   let aOffline = false;
@@ -179,6 +194,12 @@ try {
   log('leave + same-name rejoin ok');
   await order(A, 'tech', 'sell', 50);
   await A.p.waitForFunction(() => S.mySub && S.mySub.round === 2, null, { timeout: 10000 });
+  if (PRODUCTS) {
+    assert.ok(await A.p.locator('.stock-list.prods .srow[data-arg="etf"]').count(), 'ETF list is shown to students');
+    await order(A, 'etf', 'buy', 50);
+    await A.p.waitForFunction(() => S.mySub && S.mySub.round === 2 && S.mySub.alloc.etf > 0, null, { timeout: 10000 });
+    log('student bought ETF');
+  } else assert.equal(await A.p.locator('.stock-list.prods').count(), 0, 'no ETF list without the products flag');
   assert.ok((await st(B, () => S.holdings.pharm)) > 0, 'B carries pharm');
   assert.ok((await st(B, () => cashAfter())) < 60000, 'B has almost no cash before selling');
   await order(B, 'pharm', 'sell', 100);
@@ -251,6 +272,11 @@ try {
   await B2.p.waitForFunction(() => S.mySub && S.mySub.round === 4 && !S.mySub.alloc.bank, null, { timeout: 10000 });
   await order(B2, 'tech', 'buy', 50);
   await B2.p.waitForFunction(() => S.mySub && S.mySub.round === 4 && S.mySub.alloc.tech > 0, null, { timeout: 10000 });
+  if (PRODUCTS) {
+    await order(B2, 'lev', 'buy', 100);
+    await B2.p.waitForFunction(() => S.mySub && S.mySub.round === 4 && S.mySub.alloc.lev > 0, null, { timeout: 10000 });
+    log('student bought leverage');
+  }
   await host.p.waitForFunction(() => S.subs.length >= 1, null, { timeout: 15000 });
   await host.p.locator('#closeBtn').click();
   const brk4 = await st(host, () => !!(LV.BREAKING && LV.BREAKING[4]) && !S.brkSeen[4]);
@@ -294,6 +320,13 @@ try {
   assert.ok(a2.alloc.tech < a1.alloc.tech, 'A sold some tech in round 2');
   const a4 = subs.find(s => s.player_id === aId && s.round === 4), a3 = subs.find(s => s.player_id === aId && s.round === 3);
   assert.deepEqual(a4.alloc, a3.alloc, 'A sent nothing in round 4 -> holdings carried');
+  // 정산 손익 = 앱 엔진으로 다시 계산한 값 (ETF·채권 포함)
+  for (const s of subs) {
+    const g = await host.p.evaluate(([a, r]) => EN.computeGain(a, r).gain, [s.alloc, s.round]);
+    assert.equal(Number(s.gain), g, `gain matches engine (round ${s.round})`);
+  }
+  if (PRODUCTS) assert.ok(subs.some(s => s.alloc.etf > 0) && subs.some(s => s.alloc.lev > 0), 'product orders were settled');
+  else assert.ok(subs.every(s => !Object.keys(s.alloc).some(k => ['etf', 'bond', 'lev', 'inv'].includes(k))), 'no product keys without the flag');
   log('DB checks passed', players.map(p => `${p.name}:${p.balance}`).join(' '));
 
   /* ---------- 같은 학생들과 다시 하기 ---------- */

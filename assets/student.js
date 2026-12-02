@@ -12,19 +12,19 @@ function joinError(msg) { const e = $('joinErr'); if (e) { e.textContent = msg; 
 async function stillMine(rec) { if (!rec) return null; try { const p = await q(sb.from('invest_players').select('id,name').eq('id', rec.playerId).limit(1)); return p[0] || null; } catch (e) { return isNetErr(e) ? { id: rec.playerId, name: rec.name } : null; } }
 ACT.join = async () => {
   const { code, name } = readJoin();
-  if (code.length < 5) return joinError('방 코드를 확인해 주세요. (6자리)');
+  if (code.length < 5) return joinError('입장 코드 6자리를 확인해 주세요.');
   const bad = nameProblem(name); if (bad) return joinError(bad);
   if (!LIVE_OK) return joinError('온라인 서버에 연결되지 않았어요. 인터넷을 확인해 주세요.');
   if (S.busy) return; S.busy = true;
   const b = $('joinBtn'); if (b) { b.disabled = true; b.textContent = '입장하는 중…'; }
   try {
     const room = await findRoom(code);
-    if (!room) return joinError('그런 방 코드를 찾을 수 없어요. 선생님 화면의 코드를 다시 확인해 주세요.');
+    if (!room) return joinError('그런 입장 코드를 찾을 수 없어요. 선생님 화면의 코드를 다시 확인해 주세요.');
     // 이 폰으로 들어갔던 방이면 같은 이름으로 이어서
     const rec = minePlayer(code);
     if (rec && rec.roomId === room.id && String(rec.name).toLowerCase() === name.toLowerCase()) { const p = await stillMine(rec); if (p) return resumeStudent({ ...rec, name: p.name }, true); }
     if (room.stage === 'final') return joinError('이미 끝난 게임이에요.');
-    useLevel(levelFromCode(room.code));
+    useRoomCode(room.code);
     let player = null;
     for (let i = 0; i < 2 && !player; i++) {
       const t0 = Date.now();
@@ -44,8 +44,8 @@ ACT.join = async () => {
 };
 /* 재입장 코드(선생님 화면의 개인 QR 또는 4자리 숫자)로 다른 폰에서 이어하기 */
 async function claimRejoin(code, name, pin) {
-  const room = await findRoom(code); if (!room) throw new Error('그런 방 코드를 찾을 수 없어요.');
-  useLevel(levelFromCode(room.code));
+  const room = await findRoom(code); if (!room) throw new Error('그런 입장 코드를 찾을 수 없어요.');
+  useRoomCode(room.code);
   const pid = await q(sb.rpc('claim_player', { p_room_code: code, p_name: name, p_code: pin }));
   if (!pid) return null;
   const pl = await q(sb.from('invest_players').select('*').eq('id', pid).limit(1));
@@ -54,7 +54,7 @@ async function claimRejoin(code, name, pin) {
 }
 ACT.rejoin = async () => {
   const { code, name } = readJoin(); const pin = (($('rjCode') || {}).value || '').trim();
-  if (code.length < 5 || !name || !/^\d{4}$/.test(pin)) return joinError('방 코드, 이름, 재입장 코드 4자리를 모두 입력해 주세요.');
+  if (code.length < 5 || !name || !/^\d{4}$/.test(pin)) return joinError('입장 코드, 이름, 재입장 코드 4자리를 모두 입력해 주세요.');
   if (S.busy) return; S.busy = true;
   try { const p = await claimRejoin(code, name, pin); if (!p) joinError('이름 또는 재입장 코드가 맞지 않아요. 5번 틀리거나 30분이 지나면 코드가 막혀요. 선생님께 새 코드를 받아 주세요.'); }
   catch (e) { joinError('이어하기 실패: ' + e.message); }
@@ -62,20 +62,20 @@ ACT.rejoin = async () => {
 };
 function enterStudent(room, player) {
   Object.assign(S, { role: 'student', mode: 'live', roomId: room.id, roomCode: room.code, playerId: player.id, name: player.name, room, me: player, mySub: null, hist: [], allPlayers: [], targetRound: -1, autoRound: -1, tab: 'news' });
-  useLevel(levelFromCode(room.code)); S.brkSeen = LS.get(brkKey()) || {};
+  useRoomCode(room.code); S.brkSeen = LS.get(brkKey()) || {};
   SOUND.setRole('student'); applyTheme('student');
   saveStu(); location.hash = '#/play'; lastRoomSig = ''; lastSig = ''; startPolling(); render();
 }
 function resumeStudent(s, announce) {
   if (!s || !s.playerId) return render();
   Object.assign(S, { role: 'student', mode: 'live', roomId: s.roomId, roomCode: s.roomCode, playerId: s.playerId, name: s.name, room: null, me: null, mySub: null, hist: [], allPlayers: [], targetRound: -1, autoRound: -1 });
-  ROOM_CODE_HDR = s.roomCode; useLevel(levelFromCode(s.roomCode)); S.brkSeen = LS.get(brkKey()) || SS.get(brkKey()) || {};
+  ROOM_CODE_HDR = s.roomCode; useRoomCode(s.roomCode); S.brkSeen = LS.get(brkKey()) || SS.get(brkKey()) || {};
   SOUND.setRole('student'); applyTheme('student');
   saveStu(); location.hash = '#/play'; lastRoomSig = ''; lastSig = ''; startPolling(); render();
   if (announce) toast(`${s.name} 님으로 이어서 들어왔어요`, 2600);
 }
 ACT.studentLeave = async () => {
-  const ok = await ask('이 기기에서 게임을 나갈까요?', '나가도 기록은 그대로 남아요. 같은 폰으로 방 코드와 같은 이름을 넣으면 이어서 할 수 있어요.', [{ label: '계속하기', value: false, style: 'line' }, { label: '나가기', value: true, style: 'dark' }]);
+  const ok = await ask('이 기기에서 게임을 나갈까요?', '나가도 기록은 그대로 남아요. 같은 폰으로 입장 코드와 같은 이름을 넣으면 이어서 할 수 있어요.', [{ label: '계속하기', value: false, style: 'line' }, { label: '나가기', value: true, style: 'dark' }]);
   if (!ok) return;
   if (S.mode === 'solo') { soloQuit(); return; }
   // 기록은 남겨 두되 '나감' 표시: 같은 폰에서 QR을 찍어도 자동으로 들어가지 않고, 같은 이름을 넣으면 이어짐
@@ -162,11 +162,14 @@ function afterStudentRender() {
   if (S.room && S.room.stage === 'round') updOrderUI();
 }
 function stuLobby() {
-  return `<section class="card wait"><div class="ok-mark">${BRAND.ICON.check(32)}</div><h2>${esc(S.name)} 님, 입장했어요</h2><p class="muted t15 mt-s">선생님이 시작하면 화면이 저절로 넘어가요<span class="dots"></span></p>
-      <div class="row mt-m" style="justify-content:center">${levelChip(S.level)}<span class="chip">시작 자산 ${won(START)}</span></div></section>
+  const me = BRAND.avatarOf(S.playerId);
+  return `<section class="card wait"><div class="me-av">${BRAND.avatar(S.playerId, 84)}<span class="ok-dot">${BRAND.ICON.check(16)}</span></div><h2>${esc(S.name)} 님, 입장했어요</h2><p class="muted t15 mt-s">선생님 화면에 <b>${esc(me.a.name)}</b> 얼굴로 나와요. 선생님이 시작하면 화면이 저절로 넘어가요<span class="dots"></span></p>
+      <div class="row mt-m wrap" style="justify-content:center">${levelChip(S.level)}${EN.products.length ? '<span class="chip sky">ETF·채권 포함</span>' : ''}<span class="chip">시작 자산 ${won(START)}</span></div></section>
     <section class="card"><div class="card-h"><h3>게임 규칙</h3></div>${rulesHtml()}</section>
     <section class="card"><div class="card-h"><h3>투자할 회사 10곳</h3></div>
       ${COMPANIES.map(c => `<div class="co-row">${logo(c.k, 40)}<div class="grow"><div class="nm">${c.name}</div><div class="sub">${esc(S.level === 'E' ? c.easy : c.sector)}</div></div><div class="px num">${won(MK.price(c.k, 1))}</div></div>`).join('')}</section>
+    ${EN.products.length ? `<section class="card"><div class="card-h"><h3>ETF · 채권 ${EN.products.length}종목</h3><span class="chip sky">이번 게임에 포함</span></div>
+      ${assetsOf(EN.products).map(c => `<div class="co-row">${logo(c.k, 40)}<div class="grow"><div class="nm">${c.name}</div><div class="sub">${esc(c.easy)}</div></div><div class="px num">${won(MK.price(c.k, 1))}</div></div>`).join('')}</section>` : ''}
     <p class="notice mt-m">화면이 꺼지거나 창이 닫혀도 같은 폰으로 선생님 화면의 QR을 다시 찍으면 하던 곳부터 이어져요.</p>`;
 }
 function rulesHtml() {
@@ -175,6 +178,7 @@ function rulesHtml() {
     <li>주문은 지금 가격으로 들어가요. 주문이 마감되면 한 달 동안의 주가 변화가 펼쳐져요.</li>
     <li>산 주식은 다음 라운드에도 그대로 가지고 있어요. 팔고 싶으면 매도해요.</li>
     <li>마감 1분 전에 속보가 뜰 수 있어요. 마감 전까지는 주문을 몇 번이든 고칠 수 있어요.</li>
+    ${EN.products.length ? '<li>회사 주식 말고 ETF·채권도 같은 방법으로 사고팔 수 있어요. 레버리지·인버스는 하루 등락을 배수로 따라가요.</li>' : ''}
     <li>${NROUNDS}라운드가 끝났을 때 총자산이 많은 순서로 순위를 매겨요.</li></ol>`;
 }
 
@@ -194,25 +198,33 @@ function doneCard() {
   if (!isDone()) return '';
   return `<div class="done-card" id="doneCard"><span class="ic">${BRAND.ICON.check(24)}</span><div class="grow"><b>주문을 마쳤어요</b><span>${S.mode === 'solo' ? '장을 시작하면 한 달이 지나가요.' : '선생님이 장을 열 때까지 기다려요. 마감 전에는 언제든 고칠 수 있어요.'}</span></div></div>`;
 }
+function rateLine(r) {   // 이번 라운드 기준금리 (뉴스 상단 지표)
+  const m = ((LV.ROUNDS[r] || {}).macro || []).find(x => x[0] === '기준금리'); return m ? { v: m[1], d: m[2] } : null;
+}
 function marketPane(r) {
   const idx = MK.index.pre(r), iv = idx[idx.length - 1].c, ip = idx[idx.length - 2].c;
-  const rows = COMPANIES.map(c => {
+  const row = c => {
     const p = MK.price(c.k, r), dc = MK.dayChange(c.k, r), h = S.holdings[c.k] || 0;
     return `<button class="srow" data-act="stock" data-arg="${c.k}" aria-label="${c.name} 상세 보기">
       ${logo(c.k, 42)}
       <div class="grow" style="min-width:0"><div class="nm">${c.name}<span id="ob-${c.k}"></span></div><div class="sub">${h ? `<span class="hold">보유 ${fmt(h)}주</span> · ` : ''}${esc(c.sector)}</div></div>
       <canvas data-spark="${c.k}|${r}" width="56" height="28" aria-hidden="true"></canvas>
       <div class="px"><b class="num">${fmt(p)}</b><span class="${cls(dc.diff)} num">${pct(dc.pct)}</span></div></button>`;
-  }).join('');
+  };
+  const rows = COMPANIES.map(row).join(''), prods = assetsOf(EN.products), rt = rateLine(r);
+  const prodHtml = prods.length ? `<div class="list-h"><span>ETF · 채권 ${prods.length}개</span><span>현재가 · 전일 대비</span></div>
+    <div class="stock-list prods">${prods.map(row).join('')}</div>
+    <div class="rate-note">${rt ? `<b>기준금리 ${esc(rt.v)}</b> <span class="faint">${esc(rt.d)}</span> · ` : ''}금리가 오르면 채권값은 내리고, 내리면 올라요. 레버리지·인버스는 <b>하루</b> 등락을 배수로 따라가요.</div>` : '';
   return `${doneCard()}<section class="card idx-card"><div><small>KITC 종합지수 · 장 시작 전</small><div class="row" style="gap:8px;align-items:baseline"><b class="num">${iv.toFixed(2)}</b>${chgHtml(iv - ip, (iv / ip - 1) * 100, { noDiff: true })}</div></div><canvas id="idxSpark" aria-hidden="true"></canvas></section>
     <div class="list-h"><span>종목 ${COMPANIES.length}개</span><span>현재가 · 전일 대비</span></div>
     <div class="stock-list">${rows}</div>
+    ${prodHtml}
     <p class="hint center">종목을 누르면 차트와 주문 화면이 열려요. 주문은 현재가로 접수돼요.</p>`;
 }
 function accountPane(r) {
   const bal = myBalance(), hv = EN.costOf(S.holdings, r), cash = bal - hv, ret = (bal / START - 1) * 100;
   const orders = EN.orders(S.holdings, S.target, r), afterCash = cashAfter();
-  const tk = COMPANIES.filter(c => S.target[c.k]);
+  const tk = assetsOf(EN.KEYS).filter(c => S.target[c.k]);
   const mix = tk.map(c => `<span style="width:${(S.target[c.k] * MK.price(c.k, r) / bal * 100).toFixed(2)}%;background:${c.color}" title="${c.name}"></span>`).join('') + (afterCash > 0 ? `<span style="width:${(afterCash / bal * 100).toFixed(2)}%;background:var(--line-2)" title="현금"></span>` : '');
   const legend = tk.map(c => `<span><i style="background:${c.color}"></i>${c.name} ${(S.target[c.k] * MK.price(c.k, r) / bal * 100).toFixed(0)}%</span>`).join('') + `<span><i style="background:var(--line-2)"></i>현금 ${(Math.max(0, afterCash) / bal * 100).toFixed(0)}%</span>`;
   const hold = Object.keys(S.ledger.pos).map(k => {
@@ -251,8 +263,8 @@ function updOrderUI() {
     else if (isDone()) { setBtn(B, 'line', '주문 고치기', 'editOrders'); }
     else setBtn(B, 'primary', orders.length ? `주문 ${orders.length}건으로 완료` : (Object.keys(S.holdings).length ? '이대로 주문 완료' : '주문 없이 완료'), 'finishOrders');
   }
-  COMPANIES.forEach(c => {
-    const e = $('ob-' + c.k); if (!e) return; const o = orders.find(x => x.k === c.k);
+  EN.KEYS.forEach(k => {
+    const e = $('ob-' + k); if (!e) return; const o = orders.find(x => x.k === k);
     e.innerHTML = o ? `<span class="ord ${o.side}">${o.side === 'buy' ? '매수' : '매도'} ${fmt(o.qty)}</span>` : '';
   });
 }
@@ -291,6 +303,7 @@ function stockInfoHtml(k) {
   const hi = Math.max(...pre.map(x => x.h)), lo = Math.min(...pre.map(x => x.l)), last = pre[pre.length - 1];
   const holdQ = S.role === 'student' && S.holdings ? (S.holdings[k] || 0) : 0, pos = S.ledger && S.ledger.pos[k];
   const related = LV.NEWS[r] ? LV.NEWS[r].items.filter(it => (it.hd + it.bd).includes(c.name)) : [];
+  const prod = MK.isProduct(k);
   return `<div class="sd-top">${logo(k, 48)}<div class="grow"><div class="nm">${c.name}</div><div class="meta">${c.ticker} · ${esc(c.sector)}</div></div><button class="sheet-x" data-act="closeOverlay" aria-label="닫기">×</button></div>
     <div class="sd-px"><b class="num">${fmt(showPost ? MK.sellPrice(k, r) : p)}원</b><span class="d">${showPost ? chgHtml(MK.sellPrice(k, r) - p, MK.retPct(k, r), { paren: true }) : chgHtml(dc.diff, dc.pct, { paren: true })}</span>
       <small>${showPost ? `${r}라운드 한 달 결과 · 시작가 ${fmt(p)}원 대비` : '현재가 · 주문하면 이 가격으로 접수돼요'}</small></div>
@@ -298,11 +311,17 @@ function stockInfoHtml(k) {
     <div class="sd-ctl"><div class="seg" style="flex:1"><button class="${SHEET.mode === 'line' ? 'on' : ''}" data-sheet-mode="line">라인</button><button class="${SHEET.mode === 'candle' ? 'on' : ''}" data-sheet-mode="candle">캔들</button></div>
       <div class="seg" style="flex:1.5">${[[20, '1개월'], [60, '3개월'], [120, '6개월']].map(([v, t]) => `<button class="${SHEET.range === v ? 'on' : ''}" data-sheet-range="${v}">${t}</button>`).join('')}</div></div>
     <div class="chart-box"><canvas id="sheetChart" height="240" aria-label="${c.name} 주가 차트"></canvas></div>
-    <div class="kv"><div><small>시가총액</small><b class="num">${CHARTS.fmtCompact(MK.mcap(k, r))}원</b></div><div><small>전일 거래량</small><b class="num">${CHARTS.fmtCompact(last.v)}주</b></div>
+    <div class="kv"><div><small>${prod ? '순자산' : '시가총액'}</small><b class="num">${CHARTS.fmtCompact(MK.mcap(k, r))}원</b></div><div><small>전일 거래량</small><b class="num">${CHARTS.fmtCompact(last.v)}주</b></div>
       <div><small>6개월 최고</small><b class="num up">${fmt(hi)}</b></div><div><small>6개월 최저</small><b class="num down">${fmt(lo)}</b></div></div>
-    <div class="co-about"><b>${esc(S.level === 'E' ? c.easy : '주력 사업 · ' + c.biz)}</b>${S.level === 'E' ? '' : `<ul>${c.strat.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`}</div>
+    ${prod ? productAbout(k, r) : `<div class="co-about"><b>${esc(S.level === 'E' ? c.easy : '주력 사업 · ' + c.biz)}</b>${S.level === 'E' ? '' : `<ul>${c.strat.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`}</div>`}
     ${related.length ? `<div class="co-about"><b>이번 라운드 관련 기사</b><ul>${related.map(it => `<li>${esc(it.hd)}</li>`).join('')}</ul></div>` : ''}
     ${SHEET.canTrade ? `<div class="sd-actions"><button class="btn sell lg" data-act="orderSide" data-arg="sell" ${holdQ || (S.target[k] || 0) ? '' : 'disabled'}>매도</button><button class="btn buy lg" data-act="orderSide" data-arg="buy">매수</button></div>` : ''}`;
+}
+function productAbout(k, r) {
+  const P = productOf(k), rt = rateLine(r), idx = MK.index.pre(r), iv = idx[idx.length - 1].c;
+  const line = k === 'bond' ? (rt ? `이번 라운드 기준금리 <b>${esc(rt.v)}</b> <span class="faint">${esc(rt.d)}</span>` : '') : `따라가는 지수 · KITC 종합지수 <b class="num">${iv.toFixed(2)}</b>`;
+  return `<div class="co-about"><b>${esc(P.easy)}</b><ul>${P.strat.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    ${line ? `<p class="t14 mt-s">${line}</p>` : ''}<p class="risk-line">${BRAND.ICON.info(16)} ${esc(P.risk)}</p></div>`;
 }
 function showInfoView() {
   if (!SHEET) return; SHEET.view = 'info';
@@ -395,7 +414,7 @@ ACT.closeOverlay = () => closeOverlay();
 /* ---------- 주문 마감(체결 중) ---------- */
 function stuClosing() {
   const r = S.room.round, a = EN.sanitizeAlloc((S.mySub && S.mySub.alloc) || S.holdings || {});
-  const picks = COMPANIES.filter(c => a[c.k]);
+  const picks = assetsOf(EN.KEYS).filter(c => a[c.k]);
   return `<div class="opening"><div class="bell-ic">${BRAND.ICON.bell(40)}</div><h1>주문 마감</h1><p class="muted t15 mt-s">주문을 체결하고 있어요. 곧 한 달 치 장이 열려요<span class="dots"></span></p></div>
     <section class="card mt-m"><div class="card-h"><h3>${r}라운드에 가진 주식</h3></div>
     ${picks.length ? picks.map(c => `<div class="hrow">${logo(c.k, 36)}<div class="grow b">${c.name}</div><div class="r num b">${fmt(a[c.k])}주</div></div>`).join('') : '<p class="empty">이번 라운드는 현금으로만 가지고 있어요.</p>'}</section>`;
@@ -426,7 +445,7 @@ function stuResult(r, s) {
   const alloc = EN.sanitizeAlloc(s.alloc), { per, spent, sold } = EN.computeGain(alloc, r);
   const gain = Number(s.gain), endBal = Number(s.end_balance), startBal = endBal - gain, ret = startBal ? gain / startBal * 100 : 0;
   const rk = myRank();
-  const picks = COMPANIES.filter(c => per[c.k].qty > 0).sort((a, b) => per[b.k].gain - per[a.k].gain);
+  const picks = assetsOf(EN.KEYS).filter(c => per[c.k].qty > 0).sort((a, b) => per[b.k].gain - per[a.k].gain);
   const list = picks.length ? picks.map(c => { const p = per[c.k]; return `<div class="hrow">${logo(c.k, 38)}<div class="grow"><div class="b">${c.name}</div><div class="faint t13 num">${fmt(p.qty)}주 · ${fmt(p.price)} → ${fmt(p.newP)}원</div></div><div class="r"><div class="pct ${cls(p.ret)}">${arw(p.ret)} ${pct(p.ret)}</div><div class="t13 num ${cls(p.gain)}" style="font-weight:800">${signedWon(p.gain)}</div></div></div>`; }).join('') : `<p class="empty">이번 라운드는 현금만 가지고 있었어요 (변동 없음)</p>`;
   return `<section class="card"><div class="big-result"><small>${r}라운드 손익</small><div class="v num ${cls(gain)}">${signedWon(gain)}</div><div class="d ${cls(gain)} num">${arw(gain)} ${pct(ret)} · 총자산 ${won(endBal)}</div>${rk ? `<div class="rank-chip">${rk.n}명 중 ${rk.rank}위</div>` : ''}</div>
       <div class="mt-m">${list}</div>
@@ -435,9 +454,12 @@ function stuResult(r, s) {
 }
 function myRank() { const L = S.allPlayers; if (!L || !L.length) return null; const me = L.find(p => p.id === S.playerId); const bal = me ? Number(me.balance) : myBalance(); return { rank: 1 + L.filter(p => Number(p.balance) > bal).length, n: L.length }; }
 function resultsTable(r) {
-  const sorted = [...COMPANIES].sort((a, b) => MK.retPct(b.k, r) - MK.retPct(a.k, r));
+  const byRet = list => [...list].sort((a, b) => MK.retPct(b.k, r) - MK.retPct(a.k, r));
   const why = LV.NEWS[r].why || {};
-  return `<table class="rtab"><thead><tr><th>회사와 이유</th><th class="r">한 달 등락</th></tr></thead><tbody>${sorted.map(c => { const v = MK.retPct(c.k, r); return `<tr><td><div class="cc">${logo(c.k, 32)}<div><div class="b">${c.name}</div><div class="why">${esc(why[c.k] || '')}</div></div></div></td><td class="r"><span class="pct ${cls(v)}">${arw(v)} ${pct(v)}</span><div class="faint t12 num">${fmt(MK.price(c.k, r))} → ${fmt(MK.sellPrice(c.k, r))}</div></td></tr>`; }).join('')}</tbody></table>`;
+  const tr = c => { const v = MK.retPct(c.k, r); return `<tr><td><div class="cc">${logo(c.k, 32)}<div><div class="b">${c.name}</div><div class="why">${esc(MK.isProduct(c.k) ? MK.why(c.k, r) : (why[c.k] || ''))}</div></div></div></td><td class="r"><span class="pct ${cls(v)}">${arw(v)} ${pct(v)}</span><div class="faint t12 num">${fmt(MK.price(c.k, r))} → ${fmt(MK.sellPrice(c.k, r))}</div></td></tr>`; };
+  const prods = assetsOf(EN.products);
+  return `<table class="rtab"><thead><tr><th>회사와 이유</th><th class="r">한 달 등락</th></tr></thead><tbody>${byRet(COMPANIES).map(tr).join('')}
+    ${prods.length ? `<tr class="sub-h"><td colspan="2">ETF · 채권</td></tr>${byRet(prods).map(tr).join('')}` : ''}</tbody></table>`;
 }
 function mountStudentReplay() {
   const cv = $('srpChart'); if (!cv) return;
@@ -463,7 +485,7 @@ function mountStudentReplay() {
     const vEl = $('srpVal'), cEl = $('srpChg'); if (vEl) { vEl.textContent = won(cur); vEl.className = 'v num ' + cls(cur - startBal); } if (cEl) { cEl.textContent = `${arw(cur - startBal)} ${pct((cur / startBal - 1) * 100)} · ${signedWon(Math.round(cur - startBal))}`; cEl.className = 'd num ' + cls(cur - startBal); }
     const di = Math.min(N - 1, Math.floor(t)); const dEl = $('srpDate'); if (dEl) dEl.textContent = `${di + 1}일째 · ${MK.fmtDate(dates[di]).slice(LV.yearless ? 5 : 0)}`;
     const pg = $('srpProg'); if (pg) pg.style.width = (t / N * 100) + '%';
-    keys.forEach(k => { const c = post[k][di]; const px = t >= N ? c.c : CHARTS.microPrice(c, t - Math.floor(t)); const e = $('sp-' + k), e2 = $('sc-' + k); const chg = (px / MK.price(k, r) - 1) * 100; if (e) { e.textContent = fmt(MK.roundTick(px)); e.className = 'b num t15 ' + cls(chg); } if (e2) { e2.textContent = pct(chg); e2.className = 't13 num ' + cls(chg); } });
+    keys.forEach(k => { const c = post[k][di]; const px = t >= N ? c.c : CHARTS.microPrice(c, t - Math.floor(t)); const e = $('sp-' + k), e2 = $('sc-' + k); const chg = (px / MK.price(k, r) - 1) * 100; if (e) { e.textContent = fmt(MK.roundTickOf(k, px)); e.className = 'b num t15 ' + cls(chg); } if (e2) { e2.textContent = pct(chg); e2.className = 't13 num ' + cls(chg); } });
     shocks.forEach(sk => { if (t >= sk.day - 0.95 && !SREPLAY.shown[sk.day]) { SREPLAY.shown[sk.day] = true; const box = $('srpShock'); if (box) box.innerHTML = `<div class="shock"><span class="lab">돌발</span>${esc(sk.hd)}</div>`; SOUND.alarm(); vibrate([120, 60, 120]); } });
     if (t < N) SREPLAY.raf = requestAnimationFrame(step);
     else { SS.set(key, true); const gain = values[N] - startBal; if (gain > 0) SOUND.coin(); else if (gain < 0) SOUND.thud(); setTimeout(() => { lastSig = ''; paint(true); }, 900); }
@@ -497,7 +519,7 @@ function stuFinal() {
     if (x.contraHeld.length) parts.push(`<span class="ok-t">역발상 성공</span> ${x.contraHeld.map(k => coOf(k).name).join(', ')}`);
     return parts.length ? `<li><b>${x.round}라운드</b> · ${parts.join(' · ')}</li>` : '';
   }).join('');
-  return `<section class="card"><div class="big-result"><small>${esc(S.name)} 님의 최종 자산</small><div class="v num ${cls(bal - START)}">${won(bal)}</div><div class="d ${cls(bal - START)} num">${arw(bal - START)} ${pct(ret)} · ${signedWon(bal - START)}</div>${rk ? `<div class="rank-chip">${rk.n}명 중 ${rk.rank}위</div>` : ''}</div>
+  return `<section class="card"><div class="big-result">${BRAND.avatar(S.playerId, 56)}<small>${esc(S.name)} 님의 최종 자산</small><div class="v num ${cls(bal - START)}">${won(bal)}</div><div class="d ${cls(bal - START)} num">${arw(bal - START)} ${pct(ret)} · ${signedWon(bal - START)}</div>${rk ? `<div class="rank-chip">${rk.n}명 중 ${rk.rank}위</div>` : ''}</div>
       <canvas id="curve" class="mt-m" style="width:100%;height:150px" aria-label="라운드별 총자산 변화"></canvas>
       ${badges.length ? `<div class="badge-list mt-m">${badges.map(b => `<span class="badge">${b}</span>`).join('')}</div>` : ''}</section>
     ${rows ? `<section class="card"><div class="card-h"><h3>라운드별 기록</h3></div><table class="rtab"><thead><tr><th>라운드 · 가진 종목</th><th class="r">손익(원)</th><th class="r">총자산(원)</th></tr></thead><tbody>${rows}</tbody></table></section>` : ''}

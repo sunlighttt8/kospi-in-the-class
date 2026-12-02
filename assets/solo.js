@@ -21,8 +21,11 @@ function renderSoloSetup(app) {
     <div class="form-head"><h1>혼자 연습</h1><p>AI 투자자 11명과 ${NROUNDS}라운드 수익률을 겨뤄요. 제목만 보고 사는 AI, 기사 속 숫자까지 읽는 AI, 한 종목에 다 거는 AI가 섞여 있어요.</p></div>
     ${saved && saved.room && saved.room.stage !== 'final' ? `<button class="resume-card" style="margin:0 0 14px" data-act="soloResume"><span class="ic">${BRAND.ICON.play(20)}</span><span><b>하던 게임 이어서 하기</b><span>${esc((LEVELS[saved.level] || LEVELS.H).label)} · ${saved.room.round}라운드</span></span><span class="go">이어하기</span></button>` : ''}
     <label class="lbl">난이도</label><div class="col">${cards}</div>
+    <div class="mt-m">${productsOption(false)}</div>
     <label class="lbl mt-l" for="soloName">이름 (선택)</label><input class="field" id="soloName" maxlength="14" placeholder="나" value="${esc((saved && saved.name) || '')}">
     <button class="btn primary lg block mt-m" data-act="soloBegin">게임 시작</button>
+    <div class="card-h mt-l"><h3>이번 상대 AI 투자자</h3><span class="faint t13">옆으로 넘겨 보기</span></div>
+    <div class="bot-cards" role="list">${BOT_ROSTER.slice(0, 11).map(([n, st], i) => botCard('bot' + i, n, st)).join('')}</div>
     <div class="center mt-m"><button class="link" data-act="home">처음 화면으로</button></div></main>`;
 }
 ACT.soloLevel = code => { S.setupLevel = code; render(); };
@@ -31,19 +34,19 @@ ACT.soloBegin = () => {
   const bad = nameProblem(raw); if (bad) return toast(bad);
   soloInit(S.setupLevel || 'M', raw);
 };
-function soloInit(level, name) {
-  useLevel(level);
+function soloInit(level, name, products = S.setupProducts !== false) {
+  useLevel(level, products);
   LOCAL.room = { id: 'solo', code: level + 'SOLO1', stage: 'round', round: 1, deadline: new Date(CLOCK.now() + LV.timer * 1000).toISOString() };
   LOCAL.players = [{ id: 'me', name, balance: START, created_at: new Date().toISOString() }, ...BOT_ROSTER.slice(0, 11).map(([n, st], i) => ({ id: 'bot' + i, name: n, style: st, balance: START }))];
   LOCAL.subs = [];
   Object.assign(S, { role: 'student', mode: 'solo', roomId: 'solo-' + Date.now().toString(36), roomCode: LOCAL.room.code, playerId: 'me', name, targetRound: -1, autoRound: -1, tab: 'news', brkSeen: {} });
   soloSave(); SOUND.setRole('student'); applyTheme('student'); location.hash = '#/solo'; soloSync(); lastSig = ''; startClock(); paint(true);
 }
-function soloSave() { LS.set(SOLO_KEY, { level: S.level, name: S.name, roomId: S.roomId, room: LOCAL.room, players: LOCAL.players, subs: LOCAL.subs, brkSeen: S.brkSeen, at: Date.now() }); }
+function soloSave() { LS.set(SOLO_KEY, { level: S.level, products: S.products, name: S.name, roomId: S.roomId, room: LOCAL.room, players: LOCAL.players, subs: LOCAL.subs, brkSeen: S.brkSeen, at: Date.now() }); }
 ACT.soloResume = () => soloResume();
 function soloResume() {
   const s = LS.get(SOLO_KEY); if (!s || !s.room) return ACT.soloStart();
-  useLevel(s.level); LOCAL.room = s.room; LOCAL.players = s.players; LOCAL.subs = s.subs || [];
+  useLevel(s.level, !!s.products); LOCAL.room = s.room; LOCAL.players = s.players; LOCAL.subs = s.subs || [];
   if (LOCAL.room.stage === 'closing') LOCAL.room.stage = 'round';
   Object.assign(S, { role: 'student', mode: 'solo', roomId: s.roomId || 'solo', roomCode: LOCAL.room.code, playerId: 'me', name: s.name, targetRound: -1, autoRound: -1, tab: 'news', brkSeen: s.brkSeen || {} });
   SOUND.setRole('student'); applyTheme('student'); location.hash = '#/solo'; soloSync(); lastSig = ''; startClock(); paint(true);
@@ -90,20 +93,29 @@ ACT.soloNext = () => {
   else { LOCAL.room.round++; LOCAL.room.stage = 'round'; LOCAL.room.deadline = new Date(CLOCK.now() + LV.timer * 1000).toISOString(); S.tab = 'news'; SOUND.whoosh(); }
   S.targetRound = -1; soloSave(); soloSync(); lastSig = ''; paint(true); window.scrollTo(0, 0);
 };
+/* AI 투자자 캐릭터 카드: 동물 초상 + 투자 성향 + 별 스탯 */
+function botCard(id, name, style) {
+  const B = gameFor(S.setupLevel || 'M').EN.BOT_STYLES[style], av = BRAND.avatarOf(id);
+  const star = n => [0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+  return `<article class="bot-card st-${style}" role="listitem"><div class="bc-top"><span class="bc-type">${esc(B.label)}</span></div>
+    <div class="bc-face" style="background:${av.bg}">${BRAND.animal(av.a, 64, av.a.name)}</div>
+    <b class="bc-name">${esc(name)}</b><p class="bc-desc">${esc(B.desc)}</p>
+    <dl class="bc-stats"><div><dt>숫자 읽기</dt><dd>${star(B.stats[0])}</dd></div><div><dt>과감함</dt><dd>${star(B.stats[1])}</dd></div><div><dt>나눠 담기</dt><dd>${star(B.stats[2])}</dd></div></dl></article>`;
+}
 function soloFinalButtons() {
   const ranked = [...LOCAL.players].sort((a, b) => Number(b.balance) - Number(a.balance));
-  const rows = ranked.map((p, i) => `<div class="lbrow ${p.id === 'me' ? 'me' : ''} ${i < 3 ? 'top' : ''}"><span class="rk">${i + 1}</span><span class="nm">${esc(p.name)}${p.style ? ` <span class="faint t12">AI ${EN.BOT_STYLES[p.style].label}</span>` : ''}</span><span class="rt"><span class="bal">${won(p.balance)}</span><br><span class="sub ${cls(p.balance - START)}">${pct((p.balance / START - 1) * 100, 1)}</span></span></div>`).join('');
+  const rows = ranked.map((p, i) => `<div class="lbrow ${p.id === 'me' ? 'me' : ''} ${i < 3 ? 'top' : ''}"><span class="rk">${i + 1}</span>${BRAND.avatar(p.id, 32)}<span class="nm">${esc(p.name)}${p.style ? ` <span class="faint t12">AI ${EN.BOT_STYLES[p.style].label}</span>` : ''}</span><span class="rt"><span class="bal">${won(p.balance)}</span><br><span class="sub ${cls(p.balance - START)}">${pct((p.balance / START - 1) * 100, 1)}</span></span></div>`).join('');
   return `<section class="card mt-m"><div class="card-h"><h3>AI 투자자와의 순위</h3></div><div class="lb">${rows}</div>
     <p class="hint">헤드라인파는 제목만 보고, 분석파는 기사 속 숫자까지 읽고 투자했어요.</p></section>
     <div class="row mt-m"><button class="btn primary lg grow" data-act="soloAgain">같은 난이도로 다시</button><button class="btn line lg" data-act="soloStart">난이도 바꾸기</button></div>`;
 }
-ACT.soloAgain = () => soloInit(S.level, S.name || '나');
+ACT.soloAgain = () => soloInit(S.level, S.name || '나', S.products);
 function soloQuit() { S.role = null; S.mode = null; S.room = null; location.hash = '#/'; applyTheme(null); render(); }
 
 /* ---------- 진행자 데모 (AI 학생 12명) ---------- */
 let demoTimer = null, demoPlan = {};
 ACT.demoStart = () => {
-  const level = S.setupLevel || 'M'; useLevel(level);
+  const level = S.setupLevel || 'M'; useLevel(level, S.setupProducts !== false);
   const demoId = 'demo-' + Date.now().toString(36);
   LOCAL.room = { id: demoId, code: level + 'DEMO1', stage: 'lobby', round: 0, deadline: null, created_at: new Date().toISOString() };
   LOCAL.players = BOT_ROSTER.map(([n, st], i) => ({ id: 'd' + i, name: n, style: st, balance: START, created_at: new Date().toISOString() }));

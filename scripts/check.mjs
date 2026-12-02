@@ -32,6 +32,12 @@ const report = JSON.parse(vm.runInContext(`JSON.stringify(LEVEL_ORDER.map(code =
 for (const lv of report) for (const [i, r] of lv.rounds.entries()) {
   assert.ok(r.items >= 5 && r.why === 10 && r.ret === 10 && r.endOk, `${lv.code} round ${i + 1} content`);
 }
+// 3-1) ETF·채권 (중등·고등): 일봉 끝값 = 정산 가격, 5원 단위, 설명 문장
+const prod = JSON.parse(vm.runInContext(`JSON.stringify(LEVEL_ORDER.map(code => { const g = gameFor(code, true); return { code, keys: g.EN.products, ok: g.EN.products.every(k => [1,2,3,4].every(r => g.MK.post(k, r).at(-1).c === g.MK.sellPrice(k, r) && g.MK.pre(k, r).at(-1).c === g.MK.price(k, r) && g.MK.price(k, r) % 5 === 0 && g.MK.why(k, r).length > 10)) }; }))`, ctx));
+assert.deepEqual(prod.map(p => p.keys.length), [0, 3, 4], 'products per level (E none, M 3, H 4)');
+for (const p of prod) assert.ok(p.ok, `${p.code} product prices and explanations`);
+const sqlProducts = await read('supabase/2026-12-02-v5.2-products.sql');
+for (const k of ['etf', 'bond', 'lev', 'inv']) assert.ok(sqlProducts.includes(`'${k}'`), 'migration allows ' + k);
 
 // 4) 연결 설정과 비밀값 패턴
 const live = await read('assets/live.js');
@@ -44,7 +50,7 @@ const meta = JSON.parse(await read('supabase/snapshots/2026-12-01-schema.json'))
 assert.equal(meta.project, 'jfooezuqzskkjyfbthej');
 assert.ok(meta.columns.some(c => c.table === 'invest_rooms' && c.column === 'deadline'));
 
-const result = { version: ver, assets: assets.length, levels: report.map(l => l.code).join(','), syntax: 'passed', content: 'passed', secrets: 'none found',
+const result = { version: ver, assets: assets.length, levels: report.map(l => l.code).join(','), syntax: 'passed', content: 'passed', products: prod.map(p => p.code + ':' + (p.keys.join('/') || '-')).join(' '), secrets: 'none found',
   scope: 'Static checks only. Gameplay is covered by tests/ (unit + local-backend E2E).' };
 
 if (process.argv.includes('--live')) {

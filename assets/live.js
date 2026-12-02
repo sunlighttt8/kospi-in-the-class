@@ -1,6 +1,6 @@
 /* =============================================================================
    코스피 인 더 클래스 — 상태 · 서버 연결 · 동기화
-   · Supabase(방·학생·주문) 구조와 보안 규칙은 v4와 같습니다(DB 변경 없음).
+   · Supabase(방·학생·주문) 구조와 보안 규칙은 v4와 같습니다. ETF·채권 주문만 추가 SQL(v5.2)이 깔린 서버에서 켜집니다.
    · 기기 토큰(x-game-token)으로 진행자/학생 권한을 확인하고, 방 코드(x-room-code)로 방을 읽습니다.
    · 모든 요청은 시간 제한이 있고, 끊기면 자동으로 다시 시도·재동기화합니다.
    ============================================================================= */
@@ -36,6 +36,15 @@ try { if (window.supabase && CFG.url && CFG.key) sb = window.supabase.createClie
 const LIVE_OK = !!sb;
 async function q(p) { const r = await p; if (r.error) { const e = new Error(r.error.message || '요청 실패'); e.code = r.error.code; throw e; } return r.data; }
 const isNetErr = e => !e || !e.code || /fetch|network|abort|timeout|Failed/i.test(e.message || '');
+/* 서버 기능 확인: ETF·채권 주문 권한(supabase/2026-12-02-v5.2-products.sql)이 깔렸는지.
+   없으면(함수가 없으면) 실제 수업은 주식만으로 진행. 혼자 연습·미리 보기는 서버와 무관하게 상품을 씀 */
+const FEATURES = { products: false, checked: false, offline: false };
+let featuresP = null;
+function checkFeatures() {
+  if (!LIVE_OK) { FEATURES.checked = true; FEATURES.offline = true; return Promise.resolve(FEATURES); }
+  const done = (products, offline) => { Object.assign(FEATURES, { products, offline, checked: true }); if (offline) featuresP = null; return FEATURES; };   // 연결 실패면 다음에 다시 확인
+  return featuresP || (featuresP = sb.rpc('kitc_features').then(r => done(!r.error && !!(r.data && r.data.products), !!r.error && r.status !== 404), () => done(false, true)));
+}
 
 /* ---------- 상태 ---------- */
 const S = {
@@ -47,7 +56,8 @@ const S = {
   tab: 'news', brkSeen: {}, net: true, busy: false, hostTab: 'paper', setupLevel: null, hostKey: null, autoSettleAt: 0,
 };
 let LV = null, MK = null, EN = null;
-function useLevel(code) { const g = gameFor(code); LV = g.L; MK = g.MK; EN = g.EN; S.level = g.L.code; }
+function useLevel(code, products) { const g = gameFor(code, products); LV = g.L; MK = g.MK; EN = g.EN; S.level = g.L.code; S.products = g.products; }
+const useRoomCode = code => useLevel(levelFromCode(code), productsFromCode(code));
 useLevel('H');
 
 const SK_HOST = 'kitc_host_v5', SK_STU = 'kitc_stu_v5';
@@ -68,7 +78,27 @@ function saveBrk() { LS.set(brkKey(), S.brkSeen); }
 const doneKey = r => 'kitc_done_' + (S.playerId || 'x') + '_' + r;
 const myBalance = () => Number(S.me && S.me.balance != null ? S.me.balance : START);
 const draftKey = r => 'kitc_draft_' + (S.playerId || 'x') + '_' + r;
-function genCode(level) { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = level; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
+/* 입장 코드: 휴대폰 숫자 키패드로 바로 칠 수 있게 숫자 6자리 (DB 규칙상 2~9만 씀). 숫자 합 % 3 = 난이도 */
+function genCode(level, products) {   // 숫자 6자리(2~9): 숫자 합 % 3 = 난이도, (합 ÷ 3)의 몫이 홀수 = ETF·채권 방
+  const want = Math.max(0, LEVEL_ORDER.indexOf(level)), withP = !!(products && LEVELS[level] && LEVELS[level].products);
+  for (;;) {
+    let s = ''; for (let i = 0; i < 6; i++) s += String(2 + Math.floor(Math.random() * 8));
+    const sum = [...s].reduce((a, d) => a + Number(d), 0);
+    if (sum % 3 === want && (!LEVELS[level].products || (Math.floor(sum / 3) % 2 === 1) === withP)) return s;
+  }
+}
+/* 이 기기에서 만든 게임 목록 (진행자 첫 화면) */
+const SK_GAMES = 'kitc_games_v5', SK_CH = 'kitc_channel_seq';
+function gameList() { const g = LS.get(SK_GAMES); return Array.isArray(g) ? g : []; }
+function saveGameList(list) { LS.set(SK_GAMES, list.slice(0, 60)); }
+function nextChannel() { const n = (Number(LS.get(SK_CH)) || 0) + 1; LS.set(SK_CH, n); return n; }
+function recordGame(patch) {
+  if (!patch || !patch.roomId) return;
+  const list = gameList(); const i = list.findIndex(g => g.roomId === patch.roomId);
+  if (i >= 0) list[i] = { ...list[i], ...patch }; else list.unshift({ at: Date.now(), ...patch });
+  saveGameList(list);
+}
+const channelOf = roomId => { const g = gameList().find(x => x.roomId === roomId); return g ? g.ch : null; };
 
 /* ---------- 로컬 저장소 (데모·혼자 플레이) ---------- */
 const LOCAL = { room: null, players: [], subs: [] };
@@ -118,7 +148,7 @@ async function pollOnce() {
   if (S.mode !== 'live') return;
   await (S.role === 'host' ? tickHost() : tickStudent());
   if (S.mode !== 'live') return;
-  const base = S.role === 'host' ? 2000 : 2300 + Math.random() * 900;
+  const base = S.role === 'host' ? (S.room && S.room.stage === 'lobby' ? 1200 : 2000) : 2300 + Math.random() * 900;
   const wait = failCount ? Math.min(9000, base * (1 + failCount * 0.8)) : base;
   schedulePoll(document.hidden && S.role === 'student' ? Math.max(wait, 6000) : wait);
 }
@@ -147,8 +177,10 @@ async function tickHost() {
         S.subs = S.allSubs.filter(s => s.round === S.room.round);
       } else { S.subs = await q(sb.from('invest_submissions').select('*').eq('room_id', S.roomId).eq('round', S.room.round)); }
     } else { S.subs = []; S.allSubs = []; }
+    const changed = sig !== lastHostSig || S.players.length !== prevCount;
     lastHostSig = sig;
-    if (S.players.length > prevCount && prevCount >= 0 && S.room.stage === 'lobby') SOUND.pop();
+    if (S.players.length > prevCount && prevCount >= 0 && S.room.stage === 'lobby') { SOUND.pop(); S.newIds = new Set(S.players.slice(prevCount).map(p => p.id)); }
+    if (changed) { const top = [...S.players].sort((a, b) => Number(b.balance) - Number(a.balance))[0]; recordGame({ roomId: S.roomId, code: S.roomCode, level: S.level, stage: S.room.stage, round: S.room.round, players: S.players.length, faces: S.players.slice(0, 6).map(p => p.id), top: top && S.room.stage === 'final' ? { name: top.name, balance: Number(top.balance) } : null }); }
     setNet(true); paint();
     // 정산 도중 진행자 화면이 꺼졌다가 돌아오면 이어서 정산 (여러 번 해도 결과가 같음)
     if (S.room.stage === 'closing' && !S.busy && Date.now() - S.autoSettleAt > 15000) { S.autoSettleAt = Date.now(); setTimeout(() => { if (S.room && S.room.stage === 'closing' && !S.busy) ACT.hostClose(); }, 400); }

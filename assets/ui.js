@@ -11,7 +11,8 @@ const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
 const arw = n => n > 0 ? '▲' : n < 0 ? '▼' : '';
 const pct = (n, d = 2) => (n > 0 ? '+' : '') + (Number(n) || 0).toFixed(d) + '%';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const coOf = k => COMPANIES.find(c => c.k === k);
+const coOf = k => COMPANIES.find(c => c.k === k) || productOf(k);      // 회사 또는 ETF·채권
+const assetsOf = keys => keys.map(coOf).filter(Boolean);
 const logo = (k, s = 40) => BRAND.logo(k, s);
 const LS = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },

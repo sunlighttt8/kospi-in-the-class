@@ -24,9 +24,9 @@ function createMarket(L) {
     for (let r = 1; r <= NROUNDS; r++) a.push(roundTick(a[r] * (1 + ((RETURNS[r] || {})[c.k] || 0) / 100)));
     PRICE[c.k] = a;
   });
-  const price = (k, r) => PRICE[k][r];               // r라운드 매수가 (r = NROUNDS+1 이면 마지막 종가)
-  const sellPrice = (k, r) => PRICE[k][r + 1];        // r라운드 매도가(평가가)
-  const retPct = (k, r) => (PRICE[k][r + 1] / PRICE[k][r] - 1) * 100;
+  const price = (k, r) => (PRICE[k] || prodPrices(k))[r];   // r라운드 매수가 (r = NROUNDS+1 이면 마지막 종가)
+  const sellPrice = (k, r) => price(k, r + 1);        // r라운드 매도가(평가가)
+  const retPct = (k, r) => (price(k, r + 1) / price(k, r) - 1) * 100;
 
   /* ---------- 결정적 난수 ---------- */
   function hash(str) { let h = 2166136261 >>> 0; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -66,7 +66,8 @@ function createMarket(L) {
   };
 
   /* ---------- 경로 → 일봉 ---------- */
-  function buildCandles({ k, r, kind, dates, startPrice, endPrice, shape, noiseScale, sigma, beta, common, baseVol, newsDay, pins, spikes }) {
+  const STOCK_TICK = { round: roundTick, floor: floorTick, ceil: ceilTick };
+  function buildCandles({ k, r, kind, dates, startPrice, endPrice, shape, noiseScale, sigma, beta, common, baseVol, newsDay, pins, spikes, tk = STOCK_TICK }) {
     const N = dates.length;
     const R = rng(hash(`${L.code}|${k}|${r}|${kind}`));
     const L0 = Math.log(startPrice);
@@ -82,14 +83,14 @@ function createMarket(L) {
     const candles = [];
     let prevClose = startPrice;
     for (let t = 1; t <= N; t++) {
-      const c = t === N ? endPrice : roundTick(Math.exp(path[t]));
+      const c = t === N ? endPrice : tk.round(Math.exp(path[t]));
       const move = Math.log(c / prevClose);
       let o;
-      if (newsDay && t === 1) o = roundTick(prevClose * Math.exp(move * 0.72 + gauss(R) * sigma * 0.1));
-      else o = roundTick(prevClose * Math.exp(gauss(R) * sigma * 0.28));
+      if (newsDay && t === 1) o = tk.round(prevClose * Math.exp(move * 0.72 + gauss(R) * sigma * 0.1));
+      else o = tk.round(prevClose * Math.exp(gauss(R) * sigma * 0.28));
       const span = sigma * (0.38 + 0.25 * R());
-      const h = ceilTick(Math.max(o, c) * Math.exp(Math.abs(gauss(R)) * span));
-      const l = floorTick(Math.min(o, c) * Math.exp(-Math.abs(gauss(R)) * span));
+      const h = tk.ceil(Math.max(o, c) * Math.exp(Math.abs(gauss(R)) * span));
+      const l = tk.floor(Math.min(o, c) * Math.exp(-Math.abs(gauss(R)) * span));
       let v = baseVol * Math.exp(gauss(R) * 0.22) * (1 + 2.3 * Math.abs(move) / sigma);
       if (newsDay && t === 1) v *= 2.4; else if (newsDay && t === 2) v *= 1.5;
       if (spikes && spikes.includes(t)) v *= 2.6;
@@ -110,6 +111,7 @@ function createMarket(L) {
   }
   function series(k, r) {
     const key = k + '|' + r; if (cache[key]) return cache[key];
+    if (isProd(k)) return (cache[key] = prodSeries(k, r));
     const c = COMPANIES.find(x => x.k === k), st = STORY[r] || {}, ds = dates(r);
     const [prePct, preShape] = (st.pre && st.pre[k]) || [0, 'steady'];
     const mShape = MARKET_SHAPE[st.mkt] || (() => 0);
@@ -159,6 +161,67 @@ function createMarket(L) {
   }
   const indexAt = r => COMPANIES.reduce((s, c) => s + c.shares * price(c.k, r), 0) / DIV;   // r라운드 시작 시점
 
+  /* ---------- ETF · 채권 · 레버리지 · 인버스 (중등·고등) ----------
+     · 지수 ETF = 지수 × 10원. 레버리지(2배)·인버스(-1배) = '하루' 지수 등락 × 배수를 매일 곱함 → 변동성 끌림이 실제처럼 생김
+     · 채권 ETF = 라운드 수익률 L.BOND(금리 뉴스에 맞춤). 가격 단위는 ETF 호가 5원 */
+  const PRODUCT_KEYS = (L.products || []).filter(k => typeof productOf === 'function' && productOf(k));
+  const isProd = k => PRODUCT_KEYS.includes(k);
+  const ETF_TICK = { round: p => Math.max(5, Math.round(p / 5) * 5), floor: p => Math.max(5, Math.floor(p / 5) * 5), ceil: p => Math.ceil(p / 5) * 5 };
+  const MULT = { etf: 1, lev: 2, inv: -1 };
+  /* 지수 일별 경로 [시작값, 1일째 종가, …]: pre는 6개월 전 시작가부터, post는 라운드 시작 지수부터 */
+  function idxPath(r, kind) {
+    const start = kind === 'post' ? indexAt(r) : COMPANIES.reduce((a, c) => a + c.shares * series(c.k, r).preStart, 0) / DIV;
+    return [start, ...indexSeries(r, kind).map(x => x.c)];
+  }
+  /* 하루 등락의 m배를 매일 곱해 간 상대 경로 (시작 = 1) */
+  function multPath(path, m) { const out = [1]; for (let t = 1; t < path.length; t++) out.push(out[t - 1] * (1 + m * (path[t] / path[t - 1] - 1))); return out; }
+  function prodPrices(k) {
+    const P = isProd(k) && productOf(k); if (!P) throw new Error('알 수 없는 종목: ' + k);
+    const a = [null, P.start];
+    for (let r = 1; r <= NROUNDS; r++) {
+      let next;
+      if (k === 'bond') next = a[r] * (1 + ((L.BOND || {})[r] || 0) / 100);
+      else if (k === 'etf') next = P.start * indexAt(r + 1) / INDEX_BASE;
+      else { const mp = multPath(idxPath(r, 'post'), MULT[k]); next = a[r] * mp[mp.length - 1]; }
+      a.push(ETF_TICK.round(next));
+    }
+    return (PRICE[k] = a);
+  }
+  const PROD_SIGMA = { etf: 0.009, lev: 0.018, inv: 0.009, bond: 0.0011 };
+  const PROD_VOL = { etf: 2.4e6, lev: 9e6, inv: 5.5e6, bond: 1.6e5 };
+  function prodSeries(k, r) {
+    const ds = dates(r), buy = price(k, r), sell = sellPrice(k, r), sigma = PROD_SIGMA[k], baseVol = PROD_VOL[k];
+    const base = { k, r, sigma, beta: 0, baseVol, tk: ETF_TICK };
+    if (k === 'bond') {
+      // 이자가 쌓이는 완만한 흐름 + 아주 작은 흔들림. 금리가 크게 바뀐 라운드는 발표 다음 날 한 번에 움직임
+      const prePct = (L.BOND_PRE || {})[r] || 0.5, preStart = ETF_TICK.round(buy / (1 + prePct / 100));
+      const Dpre = Math.log(buy / preStart), Dpost = Math.log(sell / buy);
+      const jump = Math.abs((L.BOND || {})[r] || 0) >= 1;
+      const pre = buildCandles({ ...base, kind: 'pre', dates: ds.pre, startPrice: preStart, endPrice: buy, shape: u => Dpre * u, noiseScale: 1, common: commonFactor(r, 'pre', PRE_DAYS), newsDay: false });
+      const post = buildCandles({ ...base, kind: 'post', dates: ds.post, startPrice: buy, endPrice: sell, shape: u => (jump ? POST_SHAPE.gap : POST_SHAPE.trend)(u, Dpost, POST_DAYS), noiseScale: 0.8, common: commonFactor(r, 'post', POST_DAYS), newsDay: jump });
+      return { pre, post, preStart };
+    }
+    const mk = (kind, start, end, N) => {
+      const mp = multPath(idxPath(r, kind), MULT[k]);
+      const s0 = start != null ? start : ETF_TICK.round(end / mp[N]);
+      return buildCandles({ ...base, kind, dates: ds[kind], startPrice: s0, endPrice: end, shape: u => Math.log(mp[Math.round(u * N)]), noiseScale: 0, common: commonFactor(r, kind, N), newsDay: false });
+    };
+    const pre = mk('pre', null, buy, PRE_DAYS), post = mk('post', buy, sell, POST_DAYS);
+    return { pre, post, preStart: ETF_TICK.round(buy / multPath(idxPath(r, 'pre'), MULT[k])[PRE_DAYS]) };
+  }
+  /* 결과표의 '이유' (상품은 기사 대신 계산으로 설명) */
+  function productWhy(k, r) {
+    const f = x => (x >= 0 ? '+' : '') + x.toFixed(2) + '%';
+    const ir = (indexAt(r + 1) / indexAt(r) - 1) * 100, pr = retPct(k, r);
+    if (k === 'bond') return (L.BOND_WHY || {})[r] || '';
+    if (k === 'etf') return `회사 10곳을 시가총액만큼 담고 있어 KITC 지수(${f(ir)})와 거의 똑같이 움직였어요.`;
+    const target = MULT[k] * ir, head = k === 'lev' ? `지수가 ${f(ir)} 움직이는 동안 매일 등락의 2배를 따라가 ${f(pr)}가 됐어요.` : `매일 지수와 반대로 움직여, 지수가 ${f(ir)}일 때 ${f(pr)}가 됐어요.`;
+    const m = k === 'lev' ? '2배' : '-1배';
+    if (pr - target >= 0.3) return head + ` 매일 새로 ${m}를 적용하기 때문에, 한쪽으로 꾸준히 움직인 달에는 딱 ${m}(${f(target)})보다 결과가 좋아요(복리 효과).`;
+    if (target - pr >= 0.3) return head + ` 매일 새로 ${m}를 적용하기 때문에, 오르내림이 반복된 달에는 딱 ${m}(${f(target)})보다 결과가 나빠요(변동성 끌림).`;
+    return head;
+  }
+
   /* ---------- 편의 함수 ---------- */
   function dayChange(k, r) { // r라운드 시작 시점 '전일 대비'
     const pre = series(k, r).pre; const a = pre[pre.length - 2].c, b = pre[pre.length - 1].c;
@@ -177,13 +240,15 @@ function createMarket(L) {
     }
     return out;
   }
-  const mcap = (k, r) => { const c = COMPANIES.find(x => x.k === k); return c.shares * price(k, r); };
+  const mcap = (k, r) => { const c = COMPANIES.find(x => x.k === k) || productOf(k); return c.shares * price(k, r); };
+  const roundTickOf = (k, p) => isProd(k) ? ETF_TICK.round(p) : roundTick(p);
   const fmtDate = s => s.replace(/-/g, '.');
 
   /* 장중 돌발 상황: 리플레이 배너용 */
   const shocks = r => (SHOCKS[r] || []).map(x => ({ ...x, keys: x.ks === 'all' ? COMPANIES.map(c => c.k) : x.ks }));
   return {
-    level: L.code, PRE_DAYS, POST_DAYS, tickSize, roundTick, price, sellPrice, retPct, shocks,
+    level: L.code, PRE_DAYS, POST_DAYS, tickSize, roundTick, roundTickOf, price, sellPrice, retPct, shocks,
+    products: PRODUCT_KEYS, isProduct: isProd, why: productWhy,
     pre: (k, r) => chunk(k, r, 'pre'), post: (k, r) => chunk(k, r, 'post'), history,
     dates, dayChange, rangeOf, mcap, fmtDate,
     index: { pre: r => indexSeries(r, 'pre'), post: r => indexSeries(r, 'post'), at: indexAt },

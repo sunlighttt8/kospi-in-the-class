@@ -27,8 +27,20 @@ const BRAND = (() => {
     // 말랑게임 — 말랑한 젤리 캐릭터
     telecom: c => `<path d="M24 10.5c8.3 0 12.6 6.2 13.4 13.8.8 7.7-4.6 13.2-13.4 13.2S9.8 32 10.6 24.3C11.4 16.7 15.7 10.5 24 10.5Z" fill="${W}"/><ellipse cx="19.6" cy="23.6" rx="2.2" ry="2.7" fill="${c}"/><ellipse cx="28.4" cy="23.6" rx="2.2" ry="2.7" fill="${c}"/><path d="M20.8 29.4c1.9 1.7 4.5 1.7 6.4 0" fill="none" stroke="${c}" stroke-width="2.3" stroke-linecap="round"/>`,
   };
+  /* ETF·채권 심볼: 회사(원)와 구분되게 둥근 사각형 바탕 */
+  const PGLYPH = {
+    // 지수 ETF — 바구니에 담긴 여러 회사(막대)
+    etf: c => `<rect x="14.6" y="9.6" width="5" height="10" rx="1.6" fill="${W}"/><rect x="21.5" y="6.4" width="5" height="13.2" rx="1.6" fill="${W}"/><rect x="28.4" y="11.8" width="5" height="7.8" rx="1.6" fill="${W}"/><path d="M10.5 21.6h27l-3.3 14.6a2.8 2.8 0 0 1-2.7 2.2H16.5a2.8 2.8 0 0 1-2.7-2.2Z" fill="${W}"/><path d="M18 26.6v6.6M24 26.6v6.6M30 26.6v6.6" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`,
+    // 국고채 — 도장이 찍힌 증서
+    bond: c => `<rect x="11.5" y="8.5" width="25" height="31" rx="3.2" fill="${W}"/><path d="M16.5 15.5h15M16.5 20.5h15M16.5 25.5h8.5" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><circle cx="30" cy="31.6" r="4.4" fill="${c}"/><circle cx="30" cy="31.6" r="1.9" fill="${W}"/>`,
+    // 레버리지 — 겹친 화살표 두 개 (하루 2배)
+    lev: c => `<path d="M13.5 24.5 24 14l10.5 10.5M13.5 35 24 24.5 34.5 35" fill="none" stroke="${W}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>`,
+    // 인버스 — 서로 반대로 가는 화살표
+    inv: c => `<path d="M17.5 36.5v-23m0 0-6 6m6-6 6 6M30.5 11.5v23m0 0-6-6m6 6 6-6" fill="none" stroke="${W}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  };
   const byKey = {}; COMPANIES.forEach(c => { byKey[c.k] = c; });
   function logo(k, size = 40, extra = '') {
+    if (PGLYPH[k]) { const p = productOf(k); return `<svg class="logo-svg prod" viewBox="0 0 48 48" width="${size}" height="${size}" role="img" aria-label="${p.name} 상품 표시" ${extra}><rect width="48" height="48" rx="14" fill="${p.color}"/>${PGLYPH[k](p.color)}</svg>`; }
     const c = byKey[k]; if (!c) return '';
     return `<svg class="logo-svg" viewBox="0 0 48 48" width="${size}" height="${size}" role="img" aria-label="${c.name} 로고" ${extra}><circle cx="24" cy="24" r="24" fill="${c.color}"/>${GLYPH[k](c.color)}</svg>`;
   }
@@ -70,6 +82,84 @@ const BRAND = (() => {
     copy: s => I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', s),
     logout: s => I('<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/>', s),
     play: s => I('<path d="M7 5v14l11-7Z"/>', s),
+    plus: s => I('<path d="M12 5v14M5 12h14"/>', s),
   };
-  return { logo, mark, wordmark, favicon, GLYPH, ICON };
+
+  /* ---------- 픽셀 그림 공통: 칸 목록 → SVG (선명한 픽셀) ---------- */
+  function pixels(grid, palette, size, label) {
+    const h = grid.length, w = grid[0].length; let rects = '';
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = grid[y][x]; if (c !== '.' && palette[c]) rects += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${palette[c]}"/>`; }
+    return `<svg class="pix" viewBox="0 0 ${w} ${h}" width="${size}" height="${Math.round(size * h / w)}" shape-rendering="crispEdges" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${rects}</svg>`;
+  }
+  /* 타원 몸통을 칸으로 채우고 가장자리는 테두리색 */
+  function blob(W, H, cx, cy, rx, ry, fill, edge) {
+    const g = Array.from({ length: H }, () => Array(W).fill('.'));
+    const inside = (x, y) => ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x, y)) g[y][x] = (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)) ? edge : fill;
+    return g;
+  }
+  const put = (g, pts, c) => pts.forEach(([x, y]) => { if (g[y] && g[y][x] !== undefined) g[y][x] = c; });
+
+  /* ---------- 마스코트 '새싹이': 동글동글한 몸에 새싹이 난 캐릭터 ---------- */
+  function mascot(size = 96, mood = 'happy') {
+    const g = blob(20, 21, 10, 13.2, 8.2, 6.9, 'm', 'o');
+    for (let y = 0; y < 21; y++) for (let x = 0; x < 20; x++) if (g[y][x] === 'm' && (x - 10) * 0.5 + (y - 13) > 3.2) g[y][x] = 'M';   // 오른쪽 아래 그늘
+    put(g, [[5, 10], [6, 9], [7, 9]], 'w');                                                           // 반짝
+    put(g, mood === 'wow' ? [[6, 12], [7, 12], [6, 13], [7, 13], [12, 12], [13, 12], [12, 13], [13, 13]] : [[7, 12], [7, 13], [12, 12], [12, 13]], 'o');   // 눈
+    put(g, [[5, 15], [6, 15], [13, 15], [14, 15]], 'p');                                              // 볼
+    put(g, mood === 'wow' ? [[9, 15], [10, 15], [9, 16], [10, 16]] : [[9, 15], [10, 15]], 'o');       // 입
+    put(g, [[10, 3], [10, 4], [10, 5]], 'o');                                                          // 줄기
+    put(g, [[7, 2], [8, 2], [6, 3], [7, 3], [8, 3], [9, 3], [7, 4], [8, 4]], 'l');                     // 왼쪽 잎
+    put(g, [[11, 1], [12, 1], [13, 1], [11, 2], [12, 2], [13, 2], [14, 2], [12, 3], [13, 3]], 'l');    // 오른쪽 잎
+    put(g, [[6, 20], [7, 20], [12, 20], [13, 20]], 'o');                                               // 발
+    return pixels(g, { o: '#224A45', m: '#42B89E', M: '#2E9C84', w: '#DDF4E8', p: '#FFB392', l: '#7FD3B8' }, size, '마스코트 새싹이').replace('class="pix"', 'class="pix kitc-mascot"');
+  }
+  /* 픽셀 구름 */
+  function cloud(size = 120) {
+    const g = ['....oooo........', '...owwwwo.oooo..', '.oowwwwwwowwwwo.', 'owwwwwwwwwwwwwwo', 'owwwwwwwwwwwwwwo', '.oooooooooooooo.'].map(r => r.split(''));
+    return pixels(g, { o: '#CBDAD5', w: '#FFFFFF' }, size);
+  }
+
+  /* ---------- 학생 아바타: 픽셀 동물 13종 (참가자 id로 고정) ---------- */
+  const ANIMALS = [
+    { k: 'cat', name: '고양이', face: '#FFD9A8', ears: 'tri' }, { k: 'dog', name: '강아지', face: '#F3D2B3', ears: 'flop', ear: '#B9825A' },
+    { k: 'rabbit', name: '토끼', face: '#FFFFFF', ears: 'long', inner: '#FFB392' }, { k: 'bear', name: '곰', face: '#C98E5F', ears: 'round', muzzle: '#F3D2B3' },
+    { k: 'panda', name: '판다', face: '#FFFFFF', ears: 'round', ear: '#224A45', patch: true }, { k: 'fox', name: '여우', face: '#F59A5C', ears: 'tri', muzzle: '#FFFFFF' },
+    { k: 'frog', name: '개구리', face: '#7FD3B8', ears: 'frog' }, { k: 'chick', name: '병아리', face: '#FFE070', ears: 'tuft', beak: true },
+    { k: 'pig', name: '돼지', face: '#FFC2C2', ears: 'tri', ear: '#FF9E9E', snout: true }, { k: 'tiger', name: '호랑이', face: '#FFB25E', ears: 'round', stripes: true, muzzle: '#FFFFFF' },
+    { k: 'koala', name: '코알라', face: '#B9C7C4', ears: 'big', nose: true }, { k: 'penguin', name: '펭귄', face: '#3D5F5A', ears: 'none', mask: '#FFFFFF', beak: true },
+    { k: 'owl', name: '부엉이', face: '#B88A5E', ears: 'tri', ear: '#8A6142', owl: true },
+  ];
+  function animal(a, size, label) {
+    const g = blob(14, 14, 7, 8.2, 5.6, 4.9, 'f', 'o'), E = a.ear || a.face;
+    const ears = {
+      tri: [[3, 2], [3, 3], [4, 3], [10, 2], [10, 3], [9, 3]], round: [[2, 2], [3, 2], [2, 3], [3, 3], [10, 2], [11, 2], [10, 3], [11, 3]],
+      long: [[4, 0], [4, 1], [4, 2], [5, 0], [5, 1], [5, 2], [8, 0], [8, 1], [8, 2], [9, 0], [9, 1], [9, 2]], big: [[1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [1, 4], [10, 2], [11, 2], [12, 2], [11, 3], [12, 3], [12, 4]],
+      flop: [[1, 5], [1, 6], [1, 7], [1, 8], [2, 5], [2, 6], [2, 7], [11, 5], [11, 6], [11, 7], [12, 5], [12, 6], [12, 7], [12, 8]],
+      frog: [[3, 2], [4, 2], [3, 3], [4, 3], [9, 2], [10, 2], [9, 3], [10, 3]], tuft: [[6, 2], [7, 1], [7, 2], [8, 2]], none: [],
+    }[a.ears] || [];
+    put(g, ears, 'e');
+    // 귀에도 테두리: 귀 칸 둘레의 빈칸을 테두리색으로
+    const H = g.length, W = g[0].length, edge = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y][x] === '.' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => (g[y + dy] || [])[x + dx] === 'e')) edge.push([x, y]);
+    put(g, edge, 'o');
+    if (a.ears === 'long') put(g, [[4, 1], [9, 1]], 'i');
+    if (a.mask) for (let y = 6; y < 13; y++) for (let x = 3; x < 11; x++) if (g[y][x] === 'f' && ((x - 7) / 3.4) ** 2 + ((y - 9.4) / 2.9) ** 2 <= 1) g[y][x] = 'k';
+    if (a.muzzle) put(g, [[6, 10], [7, 10], [8, 10], [5, 11], [6, 11], [7, 11], [8, 11], [9, 11]], 'z');
+    if (a.patch) put(g, [[4, 7], [5, 7], [4, 8], [5, 8], [8, 7], [9, 7], [8, 8], [9, 8]], 'o');
+    if (a.stripes) put(g, [[6, 4], [7, 4], [8, 4], [7, 5], [2, 8], [11, 8]], 'o');
+    if (a.owl) put(g, [[4, 7], [5, 7], [8, 7], [9, 7], [4, 8], [9, 8]], 'w');
+    put(g, a.ears === 'frog' ? [[3, 3], [10, 3]] : [[5, 8], [8, 8]], a.patch ? 'w' : 'o');                 // 눈
+    if (a.ears === 'frog') put(g, [[3, 2], [4, 2], [9, 2], [10, 2], [4, 3], [9, 3]], 'w');
+    put(g, [[3, 10], [10, 10]], 'p');                                                                    // 볼
+    if (a.beak) put(g, [[6, 10], [7, 10]], 'b'); else if (a.snout) put(g, [[6, 10], [7, 10], [6, 11], [7, 11]], 's'); else if (a.nose) put(g, [[6, 9], [7, 9], [6, 10], [7, 10]], 'o'); else put(g, [[6, 10], [7, 10]], 'o');
+    return pixels(g, { o: '#224A45', f: a.face, e: E, i: a.inner || E, k: a.mask || a.face, z: a.muzzle || a.face, w: '#FFFFFF', p: '#FFB392', b: '#F08A3C', s: '#FF9E9E' }, size, label);
+  }
+  const hashStr = s => { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const AV_BG = ['#DDF4E8', '#E4F4FC', '#FFEDE4', '#FFF6E8'];
+  function avatarOf(seed) { const h = hashStr(String(seed || '')); return { a: ANIMALS[h % ANIMALS.length], bg: AV_BG[(h >>> 8) % AV_BG.length] }; }
+  function avatar(seed, size = 32) { const { a, bg } = avatarOf(seed); return `<span class="av" style="width:${size}px;height:${size}px;background:${bg}">${animal(a, Math.round(size * 0.86), a.name)}</span>`; }
+  const animalByKey = k => ANIMALS.find(a => a.k === k) || ANIMALS[0];
+
+  return { logo, mark, wordmark, favicon, GLYPH, ICON, mascot, cloud, avatar, avatarOf, animal, animalByKey, ANIMALS };
 })();

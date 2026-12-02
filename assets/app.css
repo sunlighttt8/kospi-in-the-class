@@ -668,3 +668,146 @@ body.host{--topbar-h:66px}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* =============================================================================
+   v5.2 — 깔끔하지만 귀엽게: 모눈종이 바탕 · 픽셀 숫자(갈무리11, OFL) · 동물 아바타 · 새싹 마스코트
+   · 픽셀 글꼴은 코드·채널·인원·순위·라운드처럼 짧은 '게임 숫자'에만 씁니다(본문은 프리텐다드 그대로).
+   · 게임 물건(채널 배지, 입장 코드, 캐릭터 카드)만 딥틸 테두리 + 픽셀 그림자로 또렷하게.
+   ============================================================================= */
+@font-face{font-family:'Galmuri11';font-style:normal;font-weight:700;font-display:swap;src:url('vendor/fonts/Galmuri11-Bold.woff2') format('woff2')}
+:root{--px:'Galmuri11',var(--fs);--grid:rgba(66,184,158,.11);--px-edge:0 0 0 2px var(--teal);--px-shadow:0 0 0 2px var(--teal),4px 4px 0 var(--teal)}
+.px-font{font-family:var(--px);font-weight:700;letter-spacing:.02em;font-feature-settings:normal}
+body{background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:26px 26px;background-position:-1px -1px}
+body.paper-bg{background-image:none}
+.pix{image-rendering:pixelated;shape-rendering:crispEdges;flex:none}
+.mt-xs{margin-top:4px!important}
+
+/* 동물 아바타 */
+.av{display:inline-grid;place-items:center;border-radius:28%;flex:none;overflow:hidden;box-shadow:inset 0 0 0 1.5px rgba(34,74,69,.08)}
+.av svg{width:86%;height:86%}
+
+/* 픽셀 숫자를 쓰는 자리 */
+.big-code.px-font{font-weight:700;letter-spacing:.14em;font-size:clamp(46px,5.8vw,88px)}
+.count-big.px-font{font-weight:700;font-size:48px;letter-spacing:0}
+.rhead h1 .px-font,.clock.big{font-family:var(--px);font-weight:700;letter-spacing:.02em}
+.lbrow .rk,.pod .bar,.tile .rank{font-family:var(--px);font-weight:700}
+
+/* ---------- 내 게임 (진행자 첫 화면) ---------- */
+.dash .rhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px}
+.game-list{display:flex;flex-direction:column;gap:12px}
+.game-row{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:18px;align-items:center;background:var(--surface);border-radius:20px;padding:16px 18px;box-shadow:var(--shadow-1)}
+.game-row .ch{display:grid;place-items:center;align-content:center;height:84px;border-radius:16px;background:var(--surface-2);color:var(--ink-2);text-align:center}
+.game-row .ch small{font-size:12px;font-weight:800;color:var(--ink-3)}
+.game-row .ch b{font-size:34px;line-height:1.1;color:var(--ink)}
+.game-row.live .ch{background:var(--mint);box-shadow:var(--px-shadow);color:var(--teal)}
+.game-row.live .ch small{color:var(--teal);opacity:.8}
+.game-row .acts{display:flex;align-items:center;gap:8px}
+.game-row .acts .btn{min-width:118px}
+.empty-dash{padding:44px 20px 40px}
+.empty-dash .kitc-mascot{margin:0 auto}
+
+/* ---------- 새 게임: ETF·채권 켜기 ---------- */
+.prod-opt{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border-radius:18px;padding:16px 18px;box-shadow:var(--shadow-1)}
+.prod-opt.on{background:var(--sky-weak)}
+.prod-opt.off{align-items:center;background:var(--surface-2);box-shadow:none}
+.prod-opt b{font-size:16px;letter-spacing:-.02em}
+.po-ic{color:var(--ink-3);display:grid;place-items:center}
+.switch{position:relative;flex:none;width:52px;height:30px;border-radius:999px;border:0;background:var(--line-2);cursor:pointer;transition:background-color .2s;margin-top:2px}
+.switch span{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(34,74,69,.3);transition:transform .2s}
+.switch[aria-checked="true"]{background:var(--mint)}
+.switch[aria-checked="true"] span{transform:translateX(22px)}
+.switch:disabled{opacity:.5;cursor:not-allowed}
+
+/* ---------- 대기실: 채널 · QR · 입장 코드 · 실시간 입장 ---------- */
+.ch-badge{display:inline-flex;align-items:baseline;gap:8px;background:var(--mint);color:var(--teal);font-family:var(--px);font-weight:700;font-size:20px;padding:8px 16px 7px;border-radius:12px;box-shadow:var(--px-shadow)}
+.ch-badge b{font-size:30px;line-height:1}
+.join-panel{position:relative;padding-top:26px}
+.join-panel .code-box{display:inline-block;margin-top:8px;padding:8px 22px 6px;border-radius:16px;background:var(--cream);box-shadow:inset 0 0 0 2px var(--cream-2)}
+.join-panel .url{font-family:var(--fs);font-weight:800;color:var(--ink)}
+.join-panel .peek{position:absolute;right:18px;top:-38px}
+.lobby-list .pchips{gap:10px}
+.pchip{padding:6px 14px 6px 6px;gap:8px}
+.pchip .av{border-radius:9px}
+.pchip.new{animation:chip-in .6s cubic-bezier(.2,.9,.3,1.4) both;box-shadow:inset 0 0 0 2px var(--mint)}
+@keyframes chip-in{0%{transform:translateY(10px) scale(.6);opacity:0}100%{transform:none;opacity:1}}
+.lobby-count{display:flex;align-items:center;gap:12px}
+
+/* ---------- 학생: ETF·채권 ---------- */
+.stock-list.prods{background:linear-gradient(var(--surface),var(--surface)) padding-box}
+.rate-note{margin:10px 2px 0;padding:12px 14px;border-radius:14px;background:var(--sky-weak);color:var(--ink-2);font-size:13.5px;line-height:1.6}
+.rate-note b{color:var(--ink)}
+.risk-line{display:flex;gap:6px;align-items:flex-start;margin-top:10px;color:var(--apricot-ink);font-weight:700;font-size:13.5px}
+.risk-line .ic{margin-top:2px;flex:none}
+.rtab tr.sub-h td{padding:16px 6px 6px;font-size:12.5px;font-weight:800;color:var(--sky-ink);border-bottom:1px solid var(--line)}
+.board-sub{margin:16px 2px 8px;font-size:14px;font-weight:800;color:var(--sky-ink)}
+.board-grid.prods .tile{background:var(--sky-weak)}
+
+/* ---------- 마스코트 · 구름 ---------- */
+.kitc-mascot{display:block}
+.mascot-peek{position:absolute;right:16px;top:-46px;pointer-events:none}
+.join-card{position:relative}
+.cloud-deco{position:absolute;pointer-events:none;opacity:.9}
+.landing .copy{position:relative}
+.wait .kitc-mascot{margin:0 auto 6px}
+@media (prefers-reduced-motion:no-preference){
+  .kitc-mascot.bob{animation:bob 2.4s steps(2,end) infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+}
+
+@media (max-width:640px){
+  .game-row{grid-template-columns:64px minmax(0,1fr);gap:12px;padding:14px}
+  .game-row .ch{height:64px;border-radius:14px}
+  .game-row .ch b{font-size:26px}
+  .game-row .acts{grid-column:1 / -1}
+  .game-row .acts .btn{flex:1}
+  .dash .rhead{display:block}
+  .ch-badge{font-size:16px}.ch-badge b{font-size:24px}
+  .count-big.px-font{font-size:38px}
+  .mascot-peek{right:10px;top:-40px}
+  .prod-opt{padding:14px}
+}
+/* 아바타가 들어간 자리 */
+.me-av{position:relative;width:84px;margin:0 auto 12px}
+.me-av .av{border-radius:24px;box-shadow:var(--px-shadow)}
+.me-av .ok-dot{position:absolute;right:-8px;bottom:-6px;width:28px;height:28px;border-radius:50%;background:var(--mint);color:var(--teal);display:grid;place-items:center;box-shadow:0 0 0 3px #fff}
+.big-result > .av{margin:0 auto 8px;border-radius:18px}
+.lbrow{grid-template-columns:34px 32px minmax(0,1fr) auto}
+.lbrow .av{border-radius:10px}
+.pod > .av{margin:0 auto 8px;border-radius:22px;box-shadow:var(--px-shadow)}
+.pod.p2 > .av,.pod.p3 > .av{box-shadow:var(--px-edge)}
+.qr-list .av{border-radius:8px}
+/* v5.2 다듬기: 픽셀 글꼴은 11의 배수 크기에서 가장 또렷 */
+.ch-badge{font-size:22px}.ch-badge b{font-size:33px}
+.count-big.px-font{font-size:44px}
+.game-row .ch b{font-size:33px}
+.join-panel .peek{left:18px;right:auto;top:16px}
+.join-card{margin-top:34px}
+.mascot-peek{right:18px;top:-50px}
+.faces{display:flex;align-items:center}
+.faces .av{border-radius:9px;box-shadow:0 0 0 2px #fff}
+.faces .av + .av{margin-left:-6px}
+.faces .more{margin-left:8px;font-size:13px;font-weight:800;color:var(--ink-3)}
+
+/* AI 투자자 캐릭터 카드 (혼자 연습) */
+.bot-cards{display:grid;grid-auto-flow:column;grid-auto-columns:150px;gap:12px;overflow-x:auto;padding:6px 4px 14px;margin:0 -4px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+.bot-card{scroll-snap-align:start;background:var(--surface);border-radius:18px;padding:10px 12px 12px;box-shadow:var(--px-edge),3px 3px 0 var(--teal);text-align:center;margin:2px 3px 4px 2px}
+.bc-top{display:flex;justify-content:center}
+.bc-type{font-family:var(--px);font-weight:700;font-size:11px;background:var(--mint-weak);color:var(--mint-strong);padding:3px 8px 2px;border-radius:6px}
+.st-headline .bc-type,.st-allin .bc-type{background:var(--apricot-weak);color:var(--apricot-ink)}
+.st-diversify .bc-type,.st-safe .bc-type{background:var(--sky-weak);color:var(--sky-ink)}
+.bc-face{width:84px;height:84px;margin:10px auto 8px;border-radius:16px;display:grid;place-items:center;box-shadow:inset 0 0 0 2px rgba(34,74,69,.08)}
+.bc-name{display:block;font-size:16px;letter-spacing:-.02em}
+.bc-desc{font-size:12.5px;color:var(--ink-2);line-height:1.45;margin-top:2px;min-height:36px}
+.bc-stats{margin-top:8px;display:flex;flex-direction:column;gap:4px;text-align:left}
+.bc-stats div{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.bc-stats dt{font-size:12px;font-weight:700;color:var(--ink-3)}
+.bc-stats dd{display:flex;gap:3px}
+.bc-stats i{width:10px;height:10px;background:var(--surface-3);clip-path:polygon(50% 0,62% 36%,100% 38%,70% 60%,80% 100%,50% 76%,20% 100%,30% 60%,0 38%,38% 36%)}
+.bc-stats i.on{background:#F5B841}
+.logo-svg{flex:none}
+.co-about p b{display:inline;margin:0;font-size:inherit}
+.faces .av + .av{margin-left:-3px}
+/* 신문: 오려 두는 쿠폰처럼 점선 상자 (빈티지 신문 레퍼런스) */
+.np-terms{border:1.5px dashed var(--teal);outline:1.5px solid var(--teal);outline-offset:4px;margin:24px 5px 5px}
+.np-check li + li{border-top:1px dashed var(--np-rule)}
+@media (max-width:640px){ .join-panel .peek{display:none} }

@@ -5,10 +5,11 @@
      매도가(r) = 매수가(r+1) 이므로 '팔고 다시 산 것'과 '그대로 보유'는 금액이 같습니다.
    · 정산은 몇 번을 다시 돌려도 같은 결과(멱등)가 나옵니다.
    ============================================================================= */
-function createEngine(L, MARKET) {
+function createEngine(L, MARKET, withProducts) {
   const TAGS = L.TAGS, HEADLINE_TONE = L.HEADLINE_TONE;
   const hasTraps = Object.values(TAGS).some(t => t.trap.length);
-  const KEYS = COMPANIES.map(c => c.k);
+  const PRODUCTS_ON = withProducts ? MARKET.products : [];     // 이 방에서 살 수 있는 ETF·채권 (없으면 주식만)
+  const KEYS = COMPANIES.map(c => c.k).concat(PRODUCTS_ON);
   const priceAt = (k, r) => MARKET.price(k, r);
   const sellAt = (k, r) => MARKET.sellPrice(k, r);
 
@@ -152,13 +153,14 @@ function createEngine(L, MARKET) {
   }
 
   /* ---------- AI 투자자 (혼자 플레이 · 데모) ---------- */
+  // stats: [숫자 읽기, 과감함, 나눠 담기] 0~3
   const BOT_STYLES = {
-    analyst:   { label: '분석파',   desc: '숫자와 속뜻을 읽어요' },
-    headline:  { label: '헤드라인파', desc: '제목이 좋은 종목을 사요' },
-    diversify: { label: '분산파',   desc: '여러 종목에 고르게 나눠요' },
-    safe:      { label: '안전파',   desc: '현금을 넉넉히 남겨요' },
-    allin:     { label: '몰빵파',   desc: '한 종목에 다 걸어요' },
-    random:    { label: '감각파',   desc: '느낌 가는 대로 골라요' },
+    analyst:   { label: '분석파',   desc: '숫자와 속뜻을 읽어요', stats: [3, 2, 2] },
+    headline:  { label: '헤드라인파', desc: '제목이 좋은 종목을 사요', stats: [1, 3, 2] },
+    diversify: { label: '분산파',   desc: '여러 종목에 고르게 나눠요', stats: [2, 1, 3] },
+    safe:      { label: '안전파',   desc: '현금을 넉넉히 남겨요', stats: [2, 0, 2] },
+    allin:     { label: '몰빵파',   desc: '한 종목에 다 걸어요', stats: [1, 3, 0] },
+    random:    { label: '감각파',   desc: '느낌 가는 대로 골라요', stats: [0, 2, 1] },
   };
   function shuffle(arr, rnd) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
   function botAlloc(style, round, balance, rnd = Math.random) {
@@ -178,21 +180,39 @@ function createEngine(L, MARKET) {
     } else {
       picks = shuffle(KEYS, rnd).slice(0, 2 + Math.floor(rnd() * 3)); invest = 0.6 + rnd() * 0.4;
     }
+    // ETF·채권이 있는 방: 안전파는 채권, 분산파는 지수 ETF, 몰빵파는 가끔 레버리지
+    const has = k => PRODUCTS_ON.includes(k);
+    if (style === 'safe' && has('bond')) { picks = ['bond', ...picks.slice(0, 1)]; invest = 0.6; }
+    else if (style === 'diversify' && has('etf')) picks = ['etf', ...picks.slice(0, 3)];
+    else if (style === 'allin' && has('lev') && rnd() < 0.3) picks = ['lev'];
     if (!picks.length) return {};
     const per = balance * invest / picks.length, a = {};
     picks.forEach(k => { const q = Math.floor(per / priceAt(k, round)); if (q > 0) a[k] = q; });
     return fitAlloc(a, round, balance);
   }
 
-  return { level: L.code, hasTraps, KEYS, priceAt, sellAt, sanitizeAlloc, costOf, valueAtClose, fitAlloc, computeGain, sameAlloc, isCash, settle, ledger, orders, roundStats, bestStockOverall, perfectPlay, awards, review, BOT_STYLES, botAlloc };
+  return { level: L.code, hasTraps, KEYS, products: PRODUCTS_ON, priceAt, sellAt, sanitizeAlloc, costOf, valueAtClose, fitAlloc, computeGain, sameAlloc, isCash, settle, ledger, orders, roundStats, bestStockOverall, perfectPlay, awards, review, BOT_STYLES, botAlloc };
 }
 
 /* 난이도별 게임 묶음 (콘텐츠 · 시장 · 규칙). 방 코드 첫 글자가 난이도를 정합니다. */
-const GAMES = {};
-function gameFor(code) {
-  const c = LEVELS[code] ? code : 'H';
-  if (!GAMES[c]) { const L = LEVELS[c], MK = createMarket(L); GAMES[c] = { L, MK, EN: createEngine(L, MK) }; }
-  return GAMES[c];
+const GAMES = {}, MARKETS = {};
+function gameFor(code, products) {
+  const c = LEVELS[code] ? code : 'H', L = LEVELS[c], on = !!(products && L.products && L.products.length), key = c + (on ? '+' : '');
+  if (!GAMES[key]) { const MK = MARKETS[c] || (MARKETS[c] = createMarket(L)); GAMES[key] = { L, MK, EN: createEngine(L, MK, on), products: on }; }
+  return GAMES[key];
 }
 /* 방 코드: 6자리 = 난이도 글자 + 5자리. 예전(v4) 5자리 방은 고등 콘텐츠로 */
-function levelFromCode(code) { code = String(code || '').toUpperCase(); return code.length === 6 && LEVEL_ORDER.includes(code[0]) ? code[0] : 'H'; }
+function levelFromCode(code) {
+  code = String(code || '').toUpperCase();
+  if (/^[2-9]{6}$/.test(code)) return LEVEL_ORDER[[...code].reduce((a, d) => a + Number(d), 0) % 3];   // 숫자 코드: 숫자 합으로 난이도
+  return code.length === 6 && LEVEL_ORDER.includes(code[0]) ? code[0] : 'H';                          // 예전 영문 코드(E·M·H + 5자리)
+}
+/* 숫자 코드의 둘째 신호: (숫자 합 ÷ 3)의 몫이 홀수면 ETF·채권을 쓰는 방 (중등·고등만). 영문 옛 코드는 주식만 */
+function productsFromCode(code) {
+  code = String(code || '');
+  if (!/^[2-9]{6}$/.test(code)) return false;
+  const sum = [...code].reduce((a, d) => a + Number(d), 0), L = LEVELS[LEVEL_ORDER[sum % 3]];
+  return !!(L.products && L.products.length) && Math.floor(sum / 3) % 2 === 1;
+}
+/* 화면 표시용: 숫자 코드는 3자리씩 띄움 */
+const fmtCode = code => /^[2-9]{6}$/.test(String(code || '')) ? code.slice(0, 3) + ' ' + code.slice(3) : String(code || '');

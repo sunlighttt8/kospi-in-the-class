@@ -28,7 +28,7 @@ const CHARTS = (() => {
     return color;
   }
   const fmt = n => Math.round(n).toLocaleString('ko-KR');
-  const fmtCompact = n => { const a = Math.abs(n); if (a >= 1e12) return (n / 1e12).toFixed(a >= 1e13 ? 0 : 1).replace(/\.0$/, '') + '조'; if (a >= 1e8) return (n / 1e8).toFixed(a >= 1e9 ? 0 : 1).replace(/\.0$/, '') + '억'; if (a >= 1e4) return (n / 1e4).toFixed(a >= 1e5 ? 0 : 1) + '만'; return fmt(n); };
+  const fmtCompact = n => { const a = Math.abs(n); if (a >= 1e12) return (n / 1e12).toFixed(a >= 1e13 ? 0 : 1).replace(/\.0$/, '') + '조'; if (a >= 1e8) return fmt(Number((n / 1e8).toFixed(a >= 1e9 ? 0 : 1))) + '억'; if (a >= 1e4) return (n / 1e4).toFixed(a >= 1e5 ? 0 : 1) + '만'; return fmt(n); };
   function niceTicks(min, max, count = 4) {
     const span = max - min || Math.abs(max) || 1;
     const raw = span / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -66,6 +66,9 @@ const CHARTS = (() => {
     const col = opts.neutral ? T.ink2 : (opts.color || (last > base ? T.up : last < base ? T.down : T.ink3));
     const dotCol = opts.dot != null ? (opts.dot > 0 ? T.up : opts.dot < 0 ? T.down : T.ink3) : col;
     let min = Math.min(...values, base), max = Math.max(...values, base); if (max === min) { max += 1; min -= 1; }
+    // 세로 폭을 최소 minRange(기준값 대비 비율)로: 채권처럼 잔잔한 값이 주식만큼 출렁여 보이지 않게
+    const need = Math.abs(base) * (opts.minRange != null ? opts.minRange : 0.04);
+    if (max - min < need) { const mid = (max + min) / 2; min = mid - need / 2; max = mid + need / 2; }
     const pad = 3, X = i => pad + (w - pad * 2) * i / (values.length - 1), Y = v => pad + (h - pad * 2) * (1 - (v - min) / (max - min));
     if (opts.baseline !== false) { ctx.strokeStyle = alpha(T.ink3, .35); ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(pad, Y(base)); ctx.lineTo(w - pad, Y(base)); ctx.stroke(); ctx.setLineDash([]); }
     const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, alpha(col, opts.neutral ? .08 : .16)); g.addColorStop(1, alpha(col, 0));
