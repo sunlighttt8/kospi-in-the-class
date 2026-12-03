@@ -1,61 +1,411 @@
 /* =============================================================================
-   코스피 인 더 클래스 — 브랜드 (게임 마크 · 가상 기업 10곳의 심볼)
+   코스피 인더 주머니 — 브랜드 (게임 마크 · 가상 기업 10곳의 심볼)
    모든 심볼은 이 게임을 위해 새로 그린 오리지널 도형입니다. 48×48 격자, 흰 도형 + 기업 색 원.
+   ============================================================================= */
+/* =============================================================================
+   코스피 인더 주머니 — 브랜드 (캥거루 마스코트 · 종목 도트 아이콘 · 앱 마크)
+   · 종목 아이콘: 24×24 도트 격자(테두리 1칸), 같은 팔레트로 그린 14종 (주식 10 · ETF · 채권 · 레버리지 · 인버스)
+   · 마스코트: 주머니 캥거루 9가지 동작 (assets/img/mascot/kangaroo-*.png)
    ============================================================================= */
 const BRAND = (() => {
   const W = '#FFFFFF';
-  /* 기업 심볼: c = 기업 색(구멍·눈 등 안쪽 디테일에 사용) */
-  const GLYPH = {
-    // 새솔케미칼 — 벤젠 고리(육각형 + 원): 화학
-    hwa: c => `<path d="M24 9.5 36.6 16.75v14.5L24 38.5 11.4 31.25v-14.5Z" fill="none" stroke="${W}" stroke-width="4.2" stroke-linejoin="round"/><circle cx="24" cy="24" r="5.6" fill="none" stroke="${W}" stroke-width="3.2"/>`,
-    // 포근생명 — 방패 속 하트: 지켜주는 보험
-    life: c => `<path d="M24 8.5 36.5 13.2v9.6c0 8-5.4 13.6-12.5 16.7C16.9 36.4 11.5 30.8 11.5 22.8v-9.6Z" fill="${W}"/><path d="M24 30.2c-.4 0-.8-.2-1.1-.4-3.9-3-6-5.3-6-7.9 0-2.2 1.7-3.9 3.8-3.9 1.4 0 2.6.7 3.3 1.8.7-1.1 1.9-1.8 3.3-1.8 2.1 0 3.8 1.7 3.8 3.9 0 2.6-2.1 4.9-6 7.9-.3.2-.7.4-1.1.4Z" fill="${c}"/>`,
-    // 새싹은행 — 동전에서 돋아난 새싹: 저축이 자라요
-    bank: c => `<circle cx="24" cy="25.5" r="13.6" fill="${W}"/><path d="M24 34.6V24.4" stroke="${c}" stroke-width="2.9" stroke-linecap="round"/><path d="M23.8 25.6c-1.1-4.9-4.7-7.6-9.2-7.2.3 4.6 3.9 7.8 9.2 7.2Z" fill="${c}"/><path d="M24.2 23.6c1-4.6 4.4-7.1 8.6-6.7-.3 4.3-3.6 7.2-8.6 6.7Z" fill="${c}"/>`,
-    // 누리모터스 — 운전대: 달리는 즐거움
-    car: c => `<circle cx="24" cy="24" r="12.6" fill="none" stroke="${W}" stroke-width="4.2"/><path d="M12.4 22.2c3.4-1.6 7.3-2.4 11.6-2.4s8.2.8 11.6 2.4" fill="none" stroke="${W}" stroke-width="4.2" stroke-linecap="round"/><path d="M24 26.5V36" stroke="${W}" stroke-width="4.2" stroke-linecap="round"/><circle cx="24" cy="25.2" r="3.6" fill="${W}"/>`,
-    // 푸른제약 — 반쯤 찬 캡슐
-    pharm: c => `<g transform="rotate(-45 24 24)"><rect x="17" y="8.5" width="14" height="31" rx="7" fill="none" stroke="${W}" stroke-width="3.4"/><path d="M17 24h14v8.5a7 7 0 0 1-14 0Z" fill="${W}"/></g>`,
-    // 굳센철강 — H형강 단면
-    steel: c => `<path d="M12.5 11.5h23v6.2h-8.4v12.6h8.4v6.2h-23v-6.2h8.4V17.7h-8.4Z" fill="${W}"/>`,
-    // 별빛전자 — 반짝이는 별 두 개
-    elec: c => `<path d="M21.5 8c1.3 8 4.6 11.3 12.6 12.6-8 1.3-11.3 4.6-12.6 12.6-1.3-8-4.6-11.3-12.6-12.6 8-1.3 11.3-4.6 12.6-12.6Z" fill="${W}"/><path d="M33.6 28.4c.6 3.3 2 4.7 5.3 5.3-3.3.6-4.7 2-5.3 5.3-.6-3.3-2-4.7-5.3-5.3 3.3-.6 4.7-2 5.3-5.3Z" fill="${W}"/>`,
-    // 온마당 — 모두가 모이는 말풍선 마당
-    net: c => `<path d="M14.5 11.5h19a5 5 0 0 1 5 5v10.2a5 5 0 0 1-5 5H22.2l-6.9 5.6v-5.6h-.8a5 5 0 0 1-5-5V16.5a5 5 0 0 1 5-5Z" fill="${W}"/><circle cx="18.2" cy="21.6" r="2.25" fill="${c}"/><circle cx="24" cy="21.6" r="2.25" fill="${c}"/><circle cx="29.8" cy="21.6" r="2.25" fill="${c}"/>`,
-    // 다온세미콘 — 반도체 칩
-    tech: c => `<rect x="14.5" y="14.5" width="19" height="19" rx="3.4" fill="${W}"/><rect x="19.6" y="19.6" width="8.8" height="8.8" rx="1.6" fill="${c}"/><path d="M19.5 9.5v4M24 9.5v4M28.5 9.5v4M19.5 34.5v4M24 34.5v4M28.5 34.5v4M9.5 19.5h4M9.5 24h4M9.5 28.5h4M34.5 19.5h4M34.5 24h4M34.5 28.5h4" stroke="${W}" stroke-width="2.6" stroke-linecap="round"/>`,
-    // 두근게임 — 하트 속 게임 버튼
-    telecom: c => `<path d="M24 38.2c-.7 0-1.3-.2-1.9-.7C14.1 31.2 9.8 26.7 9.8 21.2c0-4.5 3.4-7.9 7.7-7.9 2.7 0 5 1.3 6.5 3.4 1.5-2.1 3.8-3.4 6.5-3.4 4.3 0 7.7 3.4 7.7 7.9 0 5.5-4.3 10-12.3 16.3-.6.5-1.2.7-1.9.7Z" fill="${W}"/><path d="M16.6 22.6h6.2M19.7 19.5v6.2" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/><circle cx="28.4" cy="20.8" r="1.85" fill="${c}"/><circle cx="31.4" cy="24.6" r="1.85" fill="${c}"/>`,
+  /* 도트 아이콘 팔레트 (테두리 · 크림 · 민트 · 하늘 · 회색 · 살구 · 노랑 · 보라) */
+  const IPAL = { o: '#0C3A34', c: '#FCF0E0', t: '#39B49B', s: '#8BD2F4', l: '#C7DDEC', v: '#A0A3BB', n: '#637788', p: '#FCAC8C', r: '#FC885F', y: '#FCCA6C', w: '#FDFDFD', u: '#988DCC' };
+  const ICONS = {
+    hwa: [
+      '...............ooo......',
+      '..............ottto.....',
+      '..........oo..ottto.....',
+      '.........otto..ooo......',
+      '.........otto...........',
+      '..........oo...oo.......',
+      '..............otto......',
+      '...............oo.......',
+      '.......oooooooooo.......',
+      '.........owccco.........',
+      '.........owccco.........',
+      '.........occcco.........',
+      '.........occcco.........',
+      '........occcccco........',
+      '.......ocwcccccco.......',
+      '......occcccccccco......',
+      '.....otttttttttttto.....',
+      '....otttttttctttttto....',
+      '...otttccttttttttttto...',
+      '...otttccttttttctttto...',
+      '...ottttttttttcctttto...',
+      '...oottttttttttttttoo...',
+      '....oooooooooooooooo....',
+      '........................'],
+    life: [
+      '........................',
+      '.........ooooo..........',
+      '........ooooooo.........',
+      '.....ooooosssooooo......',
+      '..oooooossscsssooooooo..',
+      '.ooooossscccccsssooooo..',
+      '.oosssscccccccccssssoo..',
+      '.ooscccccccccccccccsoo..',
+      '.ooscccooocccooocccsoo..',
+      '.oosccooppoooppooccsoo..',
+      '.oosccoppppoppppoccsoo..',
+      '.oosccopppppppppoccsoo..',
+      '.oosccoopppppppooccsoo..',
+      '.ooosccoopppppooccsooo..',
+      '..ooscccoopppoocccsoo...',
+      '..oosscccoopoocccssoo...',
+      '...oosscccooocccssoo....',
+      '...ooosscccccccssooo....',
+      '....ooosscccccssooo.....',
+      '......oossscsssooo......',
+      '.......oosssssoo........',
+      '........ooosooo.........',
+      '..........ooo...........',
+      '........................'],
+    bank: [
+      '........................',
+      '............ooo.........',
+      '...........ooooo........',
+      '...........oyyyo........',
+      '........o..oyyyo..o.....',
+      '.........o.oyyyo.o......',
+      '...........ooyyo..o.....',
+      '....oooo....oooo........',
+      '....oppooooopppooo......',
+      '....opppoppooooopoo.....',
+      '....oopppppoooooppo.....',
+      '....opppppppppppppoo.o..',
+      '...ooppppppppppccppoooo.',
+      '..ooopppooppppppccpoopo.',
+      '.occccppoopppppppppoooo.',
+      '.ocoocpppppppppppppooo..',
+      '.ococcpppppppppppppoo...',
+      '.oocccpppppppppppppo....',
+      '..ooopppppppppppppoo....',
+      '....oooppppppppppoo.....',
+      '.....oopppoooooppo......',
+      '......ooooo..ooooo......',
+      '.......ooo....ooo.......',
+      '........................'],
+    car: [
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........ooooooooo.......',
+      '.......oosssoossoo......',
+      '......oossssoosssoo.....',
+      '......osssssoosssso.....',
+      '.....oosssssoossssoo....',
+      '...oootttttttttttttooo..',
+      '.ooctttttttttttttttttoo.',
+      '.occttttttttttttttttrro.',
+      '.occtoootttttttooottrro.',
+      '.ottoooootttttooooottto.',
+      '.oooooccooooooooccooooo.',
+      '..oooocoooooooooccoooo..',
+      '....ooooo.....ooooo.....',
+      '.....ooo.......ooo......',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................'],
+    steel: [
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '..oooooooooooooooooooo..',
+      '.ollllllllllllllllllllo.',
+      '.ovvnvvvvvvvvvvvvvvnvvo.',
+      '.ovvvvvvvvvvvvvvvvvvvvo.',
+      '.onnnnnnnnnnnnnnnnnnnno.',
+      '.oooooooooooooooooooooo.',
+      '........owllllvo........',
+      '........owllllvo........',
+      '........owllllvo........',
+      '........owllllvo........',
+      '........owllllvo........',
+      '.oooooooovvvvvvoooooooo.',
+      '.ollllllllllllllllllllo.',
+      '.ovvnvvvvvvvvvvvvvvnvvo.',
+      '.ovvvvvvvvvvvvvvvvvvvvo.',
+      '.onnnnnnnnnnnnnnnnnnnno.',
+      '..oooooooooooooooooooo..',
+      '........................',
+      '........................',
+      '........................'],
+    elec: [
+      '........................',
+      '...oooooooooooooooooo...',
+      '..ooccccccccccccccccoo..',
+      '.ooccccccccccccccccccoo.',
+      '.octtttttttttttttttttco.',
+      '.octtttttttyyttttttttco.',
+      '.octtccttttyyttttctttco.',
+      '.octttttttyyyytttttttco.',
+      '.octttttyyyyyyyytttttco.',
+      '.octtctttyyyyyyttccttco.',
+      '.octttttttyyyytttttttco.',
+      '.octtttttyyyyyyttttttco.',
+      '.octttcttyyttyyttctttco.',
+      '.octtttttttttttttttttco.',
+      '.octtttttttttttttttttco.',
+      '.occcccccccccccccccccco.',
+      '.ooccccccccccccccccccoo.',
+      '..oooooooooooooooooooo..',
+      '.........ollllo.........',
+      '......oooolllcoooo......',
+      '......ooccccccccoo......',
+      '......oooooooooooo......',
+      '........................',
+      '........................'],
+    net: [
+      '........................',
+      '.........oooooo.........',
+      '.......ooosoooooo.......',
+      '.....ooooosoosoooo......',
+      '....oossossoosoosoo.....',
+      '...oossoossoossoosoo....',
+      '..oosssosssoossoossoo...',
+      '..ooooooooooooooooooo...',
+      '.ooossoosssoossoossooo..',
+      '.oosssoosssoosssosssoo..',
+      '.oosssoosssoosssosssoo..',
+      '.ooooooooooooooooooooo..',
+      '.ooooooooooooooooooooo..',
+      '.oosssoosssoosoooossoo..',
+      '.oosssoosssoosocooooo...',
+      '..oooooooooooooccoooo...',
+      '..oooooooooooooccccooo..',
+      '...oossosssoosoccccccoo.',
+      '....oosoossoosoccccoooo.',
+      '.....oosoosooooccocoo...',
+      '......ooooooooocooccoo..',
+      '.........oooooooooocoo..',
+      '..................ooo...',
+      '........................'],
+    telecom: [
+      '........................',
+      '........................',
+      '..............oo........',
+      '.............oo.........',
+      '............oo..........',
+      '............o...........',
+      '............o...........',
+      '....oooooooooooooooo....',
+      '..ooccccccccccccccccoo..',
+      '.occcoooccccccccoocccco.',
+      '.occcotocccccccorroccco.',
+      '.ocoootooocccccorroccco.',
+      '.ocotttttoccccccoooocco.',
+      '.ocoootooocccccccoyyoco.',
+      '.occcotocccccccccoyyoco.',
+      '.occcoooccccccccccoocco.',
+      '.ossssssoooooooosssssso.',
+      '.osssssso......osssssso.',
+      '..oooooo........oooooo..',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+      '........................'],
+    pharm: [
+      '........................',
+      '.................oooo...',
+      '..........ooooo.ottto...',
+      '..........otttooottoo...',
+      '..........ootttottoo....',
+      '...........ooottooo.....',
+      '............oootoo......',
+      '.............ooto.......',
+      '...........oooooooo.....',
+      '..........ooppcpppoo....',
+      '.........ooppccpppoo....',
+      '........ooppccpppppo....',
+      '.......ooppccppppppo....',
+      '......oocppppppppppo....',
+      '.....oocccppppppppoo....',
+      '....ooccwwcppppppoo.....',
+      '...ooccwwcccppppoo......',
+      '...oocwwcccccppoo.......',
+      '...oocwcccccccoo........',
+      '...ooccccccccoo.........',
+      '....ooccccccoo..........',
+      '.....ooccccoo...........',
+      '......oooooo............',
+      '........................'],
+    tech: [
+      '........................',
+      '.......oooooo.ooo.......',
+      '.......ocoooo.oco.......',
+      '.....ooocoooooocooo.....',
+      '....oooooooooooooooo....',
+      '....otttttttttttttto....',
+      '.oooottttttttttttttoooo.',
+      '.occottoooooooooottocco.',
+      '.oooottoccccccccottoooo.',
+      '....ottoccccccccotto....',
+      '..ooottoccccccccottooo..',
+      '.oooottoccccccccottoooo.',
+      '.oooottoccccccccottoooo.',
+      '..ooottoccccccccottooo..',
+      '...oottoccccccccotto....',
+      '.oooottooccccccoottoooo.',
+      '.occottoooooooooottocco.',
+      '.oooottttttttttttttoooo.',
+      '....otttttttttttttto....',
+      '....oooooooooooooooo....',
+      '.....oooooooooooooo.....',
+      '.......oooooo.ooo.......',
+      '.......ooo.oo.ooo.......',
+      '........................'],
+    etf: [
+      '........................',
+      '........................',
+      '........oooooooo........',
+      '......otttttttttto......',
+      '.....otooooooooooto.....',
+      '....oto..........oto....',
+      '....oto..........oto....',
+      '....oto..oooooo..oto....',
+      '...ooooooowssso.........',
+      '...ottttoossssooooooo...',
+      '...ottttoossssooppppo...',
+      '...ottttoossssooppppo...',
+      '...oooooooooooooooooo...',
+      '.oooooooooooooooooooooo.',
+      '.occcccccccccccccccccco.',
+      '.oooooooooooooooooooooo.',
+      '..ovvvvvvvvvvvvvvvvvvo..',
+      '..occcvcccvccvcccvccco..',
+      '..occcvcccvccvcccvccco..',
+      '...occvcccvccvcccvcco...',
+      '...occvcccvccvcccvcco...',
+      '..ooccccccccccccccccoo..',
+      '...oooooooooooooooooo...',
+      '........................'],
+    bond: [
+      '........................',
+      '........................',
+      '...oooooooooooooooooo...',
+      '..oooooooooooooooooooo..',
+      '.ooocttttttttttttttcooo.',
+      '.oocctcccccccccccctccoo.',
+      '.octtccccccccccccccttco.',
+      '.octccoooooooooooccctco.',
+      '.octccoooooooooooccctco.',
+      '.octcccccccccccccccctco.',
+      '.octccoooooooocccccctco.',
+      '.octcccccccccccooooctco.',
+      '.octccccccccccooppoocco.',
+      '.octccoooooocooppppocco.',
+      '.octcccccccccoppppppoco.',
+      '.octtccccccccopppppooco.',
+      '.occttccccccccoppppocco.',
+      '.ooocttttttttcooooooooo.',
+      '..oocccccccccorroorooo..',
+      '...ooooooooooorrooroo...',
+      '.............oooooooo...',
+      '.............ooo..ooo...',
+      '........................',
+      '........................'],
+    lev: [
+      '.......oooooooo.........',
+      '.....otttttttttto.......',
+      '....otooooooooooto......',
+      '...oto..........oto.....',
+      '...oto..........oto.....',
+      '...oto..oooooo..oto.....',
+      '..ooooooowssso..........',
+      '..ottttoossssooooooo....',
+      '..ottttoossssooppppo....',
+      '..ottttoossssooppppo....',
+      '..oooooooooooooooooo....',
+      'oooooooooooooooooooooo..',
+      'occcccccccccccccccccco..',
+      'ooooooooooooooooooooooo.',
+      '.ovvvvvvvvvorrrrrrrrrrro',
+      '.occcvcccvcorrrrrrrrrrro',
+      '.occcvcccvcorcccrrrrrrro',
+      '..occvcccvcorrrrcrcrcrro',
+      '..occvcccvcorrccrrrcrrro',
+      '.ooccccccccorcrrrrcrcrro',
+      '..oooooooooorccccrrrrrro',
+      '...........orrrrrrrrrrro',
+      '...........orrrrrrrrrrro',
+      '............ooooooooooo.'],
+    inv: [
+      '.......oooooooo.........',
+      '.....otttttttttto.......',
+      '....otooooooooooto......',
+      '...oto..........oto.....',
+      '...oto..........oto.....',
+      '...oto..oooooo..oto.....',
+      '..ooooooowssso..........',
+      '..ottttoossssooooooo....',
+      '..ottttoossssooppppo....',
+      '..ottttoossssooppppo....',
+      '..oooooooooooooooooo....',
+      'oooooooooooooooooooooo..',
+      'occcccccccccccccccccco..',
+      'ooooooooooooooooooooooo.',
+      '.ovvvvvvvvvouuuuuuuuuuuo',
+      '.occcvcccvcouuuuuucuuuuo',
+      '.occcvcccvcoucccccccuuuo',
+      '..occvcccvcouuuuuucuuuuo',
+      '..occvcccvcouuucuuuuuuuo',
+      '.ooccccccccouucccccccuuo',
+      '..oooooooooouuucuuuuuuuo',
+      '...........ouuuuuuuuuuuo',
+      '...........ouuuuuuuuuuuo',
+      '............ooooooooooo.'],
   };
-  /* ETF·채권 심볼: 회사(원)와 구분되게 둥근 사각형 바탕 */
-  const PGLYPH = {
-    // 지수 ETF — 바구니에 담긴 여러 회사(막대)
-    etf: c => `<rect x="14.6" y="9.6" width="5" height="10" rx="1.6" fill="${W}"/><rect x="21.5" y="6.4" width="5" height="13.2" rx="1.6" fill="${W}"/><rect x="28.4" y="11.8" width="5" height="7.8" rx="1.6" fill="${W}"/><path d="M10.5 21.6h27l-3.3 14.6a2.8 2.8 0 0 1-2.7 2.2H16.5a2.8 2.8 0 0 1-2.7-2.2Z" fill="${W}"/><path d="M18 26.6v6.6M24 26.6v6.6M30 26.6v6.6" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/>`,
-    // 국고채 — 도장이 찍힌 증서
-    bond: c => `<rect x="11.5" y="8.5" width="25" height="31" rx="3.2" fill="${W}"/><path d="M16.5 15.5h15M16.5 20.5h15M16.5 25.5h8.5" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><circle cx="30" cy="31.6" r="4.4" fill="${c}"/><circle cx="30" cy="31.6" r="1.9" fill="${W}"/>`,
-    // 레버리지 — 겹친 화살표 두 개 (하루 2배)
-    lev: c => `<path d="M13.5 24.5 24 14l10.5 10.5M13.5 35 24 24.5 34.5 35" fill="none" stroke="${W}" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>`,
-    // 인버스 — 서로 반대로 가는 화살표
-    inv: c => `<path d="M17.5 36.5v-23m0 0-6 6m6-6 6 6M30.5 11.5v23m0 0-6-6m6 6 6-6" fill="none" stroke="${W}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>`,
-  };
-  const byKey = {}; COMPANIES.forEach(c => { byKey[c.k] = c; });
-  function logo(k, size = 40, extra = '') {
-    if (PGLYPH[k]) { const p = productOf(k); return `<svg class="logo-svg prod" viewBox="0 0 48 48" width="${size}" height="${size}" role="img" aria-label="${p.name} 상품 표시" ${extra}><rect width="48" height="48" rx="14" fill="${p.color}"/>${PGLYPH[k](p.color)}</svg>`; }
-    const c = byKey[k]; if (!c) return '';
-    return `<svg class="logo-svg" viewBox="0 0 48 48" width="${size}" height="${size}" role="img" aria-label="${c.name} 로고" ${extra}><circle cx="24" cy="24" r="24" fill="${c.color}"/>${GLYPH[k](c.color)}</svg>`;
+  /* 격자 → SVG: 같은 색의 가로 줄을 한 path로 묶어 가볍고 선명하게 */
+  function pixPaths(grid, pal) {
+    const by = {};
+    grid.forEach((row, y) => {
+      let x = 0;
+      while (x < row.length) {
+        const ch = row[x]; let e = x + 1;
+        while (e < row.length && row[e] === ch) e++;
+        if (ch !== '.' && pal[ch]) (by[ch] = by[ch] || []).push(`M${x} ${y}h${e - x + 0.02}v1.02h-${e - x + 0.02}z`);
+        x = e;
+      }
+    });
+    return Object.keys(by).map(ch => `<path fill="${pal[ch]}" d="${by[ch].join('')}"/>`).join('');
   }
-  /* 게임 마크: 딥틸 칠판 위 세 개의 캔들(하락·상승·상승)과 민트 받침 */
+  const tint = (hex, a = 0.14) => { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, m = v => Math.round(255 - (255 - v) * a); return `rgb(${m(r)},${m(g)},${m(b)})`; };
+  const byKey = {}; COMPANIES.forEach(c => { byKey[c.k] = c; });
+  /* 종목 로고: 회사는 동그라미, ETF·채권은 둥근 네모 (연한 기업 색 바탕 + 도트 아이콘) */
+  function logo(k, size = 40, extra = '') {
+    const g = ICONS[k]; if (!g) return '';
+    const c = byKey[k] || (typeof productOf === 'function' ? productOf(k) : null) || { name: k, color: '#8B95A1' };
+    const prod = !byKey[k], pad = prod ? 3.2 : 4.4, box = 24 + pad * 2;
+    const bg = prod ? `<rect width="${box}" height="${box}" rx="${box * 0.3}" fill="${tint(c.color)}"/>` : `<circle cx="${box / 2}" cy="${box / 2}" r="${box / 2}" fill="${tint(c.color)}"/>`;
+    return `<svg class="logo-svg ${prod ? 'prod' : ''}" viewBox="0 0 ${box} ${box}" width="${size}" height="${size}" shape-rendering="crispEdges" role="img" aria-label="${c.name}" ${extra}>${bg}<g transform="translate(${pad} ${pad})">${pixPaths(g, IPAL)}</g></svg>`;
+  }
+  /* 아이콘만 (배경 없음) */
+  function icon(k, size = 32) { const g = ICONS[k]; return g ? `<svg class="pix-ic" viewBox="0 0 24 24" width="${size}" height="${size}" shape-rendering="crispEdges" aria-hidden="true">${pixPaths(g, IPAL)}</svg>` : ''; }
+  /* 마스코트: 주머니 캥거루 (wave 인사 · love 하트 · cheer 만세 · coin 동전 · up 올라요 · down 내려요 · read 신문 · think 생각 · sleep 잠) */
+  const POSES = ['wave', 'love', 'cheer', 'coin', 'up', 'down', 'read', 'think', 'sleep'];
+  const MOOD = { happy: 'cheer', wow: 'think' };
+  const imgV = typeof KITC_VERSION !== 'undefined' ? KITC_VERSION : '6';
+  function kangaroo(pose = 'wave', size = 120, label = '') {
+    const p = POSES.includes(pose) ? pose : (MOOD[pose] || 'wave');
+    return `<img class="kanga kanga-${p}" src="assets/img/mascot/kangaroo-${p}.png?v=${imgV}" width="${size}" height="${Math.round(size * 393 / 362)}" alt="${label}" ${label ? '' : 'aria-hidden="true"'} decoding="async" draggable="false">`;
+  }
+  const mascot = (size = 96, mood = 'happy') => kangaroo(MOOD[mood] || mood, size);
+  /* 앱 마크: 주머니색 둥근 네모 + 웃는 캥거루 */
   function mark(size = 32) {
-    return `<svg class="kitc-mark" viewBox="0 0 48 48" width="${size}" height="${size}" role="img" aria-label="코스피 인 더 클래스"><rect width="48" height="48" rx="12" fill="#224A45"/>
-      <path d="M14 15.5v18" stroke="#A4D9F3" stroke-width="2" stroke-linecap="round"/><rect x="10.5" y="19" width="7" height="10.5" rx="1.6" fill="#A4D9F3"/>
-      <path d="M24 10v20" stroke="#FFB392" stroke-width="2" stroke-linecap="round"/><rect x="20.5" y="13.5" width="7" height="12.5" rx="1.6" fill="#FFB392"/>
-      <path d="M34 6.5v19" stroke="#FFB392" stroke-width="2" stroke-linecap="round"/><rect x="30.5" y="9" width="7" height="13" rx="1.6" fill="#FFB392"/>
-      <rect x="8" y="36" width="32" height="3.6" rx="1.8" fill="#42B89E"/></svg>`;
+    return `<span class="kitc-mark" style="width:${size}px;height:${size}px" role="img" aria-label="코스피 인더 주머니"><img src="assets/img/favicon-64.png?v=${imgV}" width="${size}" height="${size}" alt="" decoding="async" draggable="false"></span>`;
   }
   function wordmark(sub = true) {
-    return `<span class="wordmark">${mark(30)}<span class="wm-text"><b>코스피 인 더 클래스</b>${sub ? '<small>KOSPI in the Class</small>' : ''}</span></span>`;
+    return `<span class="wordmark">${mark(32)}<span class="wm-text"><b>코스피 인더 주머니</b>${sub ? '<small>모의투자 수업 게임</small>' : ''}</span></span>`;
   }
-  const favicon = () => 'data:image/svg+xml,' + encodeURIComponent(mark(64).replace('class="kitc-mark" ', 'xmlns="http://www.w3.org/2000/svg" '));
+  const favicon = () => 'assets/img/favicon-64.png';
   /* 화면용 아이콘 (선 굵기 2, currentColor) */
   const I = (d, s = 20) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
@@ -100,20 +450,6 @@ const BRAND = (() => {
   }
   const put = (g, pts, c) => pts.forEach(([x, y]) => { if (g[y] && g[y][x] !== undefined) g[y][x] = c; });
 
-  /* ---------- 마스코트 '새싹이': 동글동글한 몸에 새싹이 난 캐릭터 ---------- */
-  function mascot(size = 96, mood = 'happy') {
-    const g = blob(20, 21, 10, 13.2, 8.2, 6.9, 'm', 'o');
-    for (let y = 0; y < 21; y++) for (let x = 0; x < 20; x++) if (g[y][x] === 'm' && (x - 10) * 0.5 + (y - 13) > 3.2) g[y][x] = 'M';   // 오른쪽 아래 그늘
-    put(g, [[5, 10], [6, 9], [7, 9]], 'w');                                                           // 반짝
-    put(g, mood === 'wow' ? [[6, 12], [7, 12], [6, 13], [7, 13], [12, 12], [13, 12], [12, 13], [13, 13]] : [[7, 12], [7, 13], [12, 12], [12, 13]], 'o');   // 눈
-    put(g, [[5, 15], [6, 15], [13, 15], [14, 15]], 'p');                                              // 볼
-    put(g, mood === 'wow' ? [[9, 15], [10, 15], [9, 16], [10, 16]] : [[9, 15], [10, 15]], 'o');       // 입
-    put(g, [[10, 3], [10, 4], [10, 5]], 'o');                                                          // 줄기
-    put(g, [[7, 2], [8, 2], [6, 3], [7, 3], [8, 3], [9, 3], [7, 4], [8, 4]], 'l');                     // 왼쪽 잎
-    put(g, [[11, 1], [12, 1], [13, 1], [11, 2], [12, 2], [13, 2], [14, 2], [12, 3], [13, 3]], 'l');    // 오른쪽 잎
-    put(g, [[6, 20], [7, 20], [12, 20], [13, 20]], 'o');                                               // 발
-    return pixels(g, { o: '#224A45', m: '#42B89E', M: '#2E9C84', w: '#DDF4E8', p: '#FFB392', l: '#7FD3B8' }, size, '마스코트 새싹이').replace('class="pix"', 'class="pix kitc-mascot"');
-  }
   /* 픽셀 구름 */
   function cloud(size = 120) {
     const g = ['....oooo........', '...owwwwo.oooo..', '.oowwwwwwowwwwo.', 'owwwwwwwwwwwwwwo', 'owwwwwwwwwwwwwwo', '.oooooooooooooo.'].map(r => r.split(''));
@@ -157,6 +493,7 @@ const BRAND = (() => {
     return { g, pal: { o: '#224A45', f: a.face, e: E, i: a.inner || E, k: a.mask || a.face, z: a.muzzle || a.face, w: '#FFFFFF', p: '#FFB392', b: '#F08A3C', s: '#FF9E9E' } };
   }
   function animal(a, size, label) { const { g, pal } = animalGrid(a); return pixels(g, pal, size, label); }
+  /* 픽셀게임즈 게임 속 캐릭터 '새싹이' (신문 삽화 모니터 화면) */
   function mascotGrid(mood = 'happy') {
     const g = blob(20, 21, 10, 13.2, 8.2, 6.9, 'm', 'o');
     for (let y = 0; y < 21; y++) for (let x = 0; x < 20; x++) if (g[y][x] === 'm' && (x - 10) * 0.5 + (y - 13) > 3.2) g[y][x] = 'M';
@@ -176,5 +513,5 @@ const BRAND = (() => {
   function avatar(seed, size = 32) { const { a, bg } = avatarOf(seed); return `<span class="av" style="width:${size}px;height:${size}px;background:${bg}">${animal(a, Math.round(size * 0.86), a.name)}</span>`; }
   const animalByKey = k => ANIMALS.find(a => a.k === k) || ANIMALS[0];
 
-  return { logo, mark, wordmark, favicon, GLYPH, ICON, mascot, mascotGrid, cloud, avatar, avatarOf, animal, animalGrid, animalByKey, ANIMALS };
+  return { logo, icon, ICONS, IPAL, pixPaths, kangaroo, POSES, mark, wordmark, favicon, ICON, mascot, mascotGrid, cloud, avatar, avatarOf, animal, animalGrid, animalByKey, ANIMALS, tint };
 })();

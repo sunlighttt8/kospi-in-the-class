@@ -1,5 +1,5 @@
 /* =============================================================================
-   코스피 인 더 클래스 — 상태 · 서버 연결 · 동기화
+   코스피 인더 주머니 — 상태 · 서버 연결 · 동기화
    · Supabase(방·학생·주문) 구조와 보안 규칙은 v4와 같습니다. ETF·채권 주문만 추가 SQL(v5.2)이 깔린 서버에서 켜집니다.
    · 기기 토큰(x-game-token)으로 진행자/학생 권한을 확인하고, 방 코드(x-room-code)로 방을 읽습니다.
    · 모든 요청은 시간 제한이 있고, 끊기면 자동으로 다시 시도·재동기화합니다.
@@ -278,7 +278,7 @@ function showBreaking(r) {
   SOUND.alarm(); vibrate([200, 100, 200, 100, 300]);
   if (S.role === 'host') {
     openOverlay(`<div class="breaking-modal lg" role="alertdialog" aria-labelledby="brk-hd-h"><div class="bh"><span class="siren"></span>속보</div>
-      <div class="bb np paper"><div class="np-meta"><span>코스피일보 호외</span><span>${PAPER.dateText(LV, r)}</span></div><h3 class="np-hd" id="brk-hd-h">${esc(LV.BREAKING[r].hd)}</h3><div class="np-bd"><p>${PAPER.linkify(LV.BREAKING[r].bd, false)}</p></div>
+      <div class="bb np paper"><div class="np-meta"><span>주스피일보 호외</span><span>${PAPER.dateText(LV, r)}</span></div><h3 class="np-hd" id="brk-hd-h">${esc(LV.BREAKING[r].hd)}</h3><div class="np-bd"><p>${PAPER.linkify(LV.BREAKING[r].bd, false)}</p></div>
       <button class="btn primary lg block mt-l" data-act="closeOverlay">닫기</button></div></div>`, { raw: true, center: true, kind: 'breaking' });
   } else {
     openOverlay(PAPER.breakingModal(LV, r, { done: typeof isDone === 'function' && isDone() }), { center: true, kind: 'breaking', raw: true });

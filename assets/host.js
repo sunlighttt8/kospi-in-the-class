@@ -1,5 +1,5 @@
 /* =============================================================================
-   코스피 인 더 클래스 — 진행자(선생님) 화면 · 프로젝터용
+   코스피 인더 주머니 — 진행자(선생님) 화면 · 프로젝터용
    난이도 선택 → 대기실(QR) → 라운드(신문 1면·시세판·타이머·속보) → 장 마감 리플레이 → 순위 → 시상
    · 어느 단계에서든 [입장 QR]로 튕긴 학생을 다시 들여보낼 수 있어요(같은 폰은 QR만, 다른 폰은 개인 QR).
    · 진행자 화면이 꺼져도 방 상태는 서버에 남고, 같은 기기·넘겨받은 기기에서 그대로 이어집니다.
@@ -28,7 +28,7 @@ function renderHostDash(app) {
       <div class="acts"><button class="btn ${live ? 'primary' : 'line'}" data-act="openGame" data-arg="${g.roomId}">${live ? '이어서 진행' : '결과 보기'}</button><button class="x-btn" data-act="forgetGame" data-arg="${g.roomId}" aria-label="목록에서 빼기">×</button></div></article>`; };
   app.innerHTML = topbar(`<button class="btn primary" data-act="hostNewGame">${BRAND.ICON.plus(18)} 새 게임</button>`, { sub: '진행자' }) + `<main class="stage dash">
     <div class="rhead"><div><h1>내 게임</h1><p class="muted t15 mt-s">이 기기에서 만든 게임이에요. 진행 중인 게임은 이어서 진행할 수 있어요.</p></div></div>
-    ${list.length ? `<section class="game-list">${list.map(row).join('')}</section>` : `<section class="board-panel empty-dash center">${BRAND.mascot(96)}<h2 class="mt-m">아직 만든 게임이 없어요</h2><p class="muted mt-s">새 게임을 만들면 채널 번호, 입장 QR, 입장 코드가 바로 나와요.</p><button class="btn primary lg mt-l" data-act="hostNewGame">${BRAND.ICON.plus(18)} 새 게임 만들기</button></section>`}
+    ${list.length ? `<section class="game-list">${list.map(row).join('')}</section>` : `<section class="board-panel empty-dash center">${BRAND.kangaroo('sleep', 120)}<h2 class="mt-m">아직 만든 게임이 없어요</h2><p class="muted mt-s">새 게임을 만들면 채널 번호, 입장 QR, 입장 코드가 바로 나와요.</p><button class="btn primary lg mt-l" data-act="hostNewGame">${BRAND.ICON.plus(18)} 새 게임 만들기</button></section>`}
     <div class="center mt-l"><button class="link" data-act="home">처음 화면으로</button></div></main>`;
 }
 /* 목록의 상태를 서버 기준으로 새로 고침 (최근 8개) */
@@ -270,7 +270,7 @@ ACT.hostHandoff = async () => {
   const c = $('hoCopy'); if (c) c.addEventListener('click', () => copyText(url, '진행 링크를 복사했어요. 학생에게 보내지 마세요.'));
   const el = OVERLAY && OVERLAY.el; setTimeout(() => { if (OVERLAY && OVERLAY.el === el) closeOverlay(true); }, 120000);
 };
-ACT.hostNews = () => { const r = S.room.round; openOverlay(PAPER.frontPage(LV, r, { breaking: !!S.brkSeen[r] }), { wide: true, title: `${r}라운드 코스피일보` }); };
+ACT.hostNews = () => { const r = S.room.round; openOverlay(PAPER.frontPage(LV, r, { breaking: !!S.brkSeen[r] }), { wide: true, title: `${r}라운드 주스피일보` }); };
 ACT.hostTab = t => { S.hostTab = t; render(); };
 ACT.exportCsv = () => {
   const rows = [['순위', '이름', '최종 자산', '수익률(%)', ...Array.from({ length: NROUNDS }, (_, i) => `${i + 1}R 손익`)]];
@@ -282,7 +282,7 @@ ACT.exportCsv = () => {
   });
   const csv = '﻿' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `코스피인더클래스_${S.roomCode || 'demo'}_결과.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  a.download = `코스피인더주머니_${S.roomCode || 'demo'}_결과.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 };
 
 /* ---------- 진행자 화면 ---------- */
@@ -325,7 +325,7 @@ function hostLobby() {
   const ch = channelOf(S.roomId);
   return `<div class="lobby">
     <section class="board-panel center join-panel">
-      <span class="peek">${BRAND.mascot(66, S.players.length ? 'happy' : 'wow').replace('kitc-mascot', 'kitc-mascot bob')}</span>
+      <span class="peek">${BRAND.kangaroo(S.players.length ? 'wave' : 'sleep', 96).replace('class="kanga ', 'class="kanga bob ')}</span>
       <div class="row" style="justify-content:center;gap:10px">${ch ? `<div class="ch-badge">채널 <b>${ch}</b></div>` : ''}${levelChip(S.level)}${S.products ? '<span class="chip sky">ETF·채권</span>' : ''}</div>
       <div class="qr mt-l" id="qrBox" aria-label="입장 QR"></div>
       <div class="join-steps mt-m">휴대폰 카메라로 QR을 찍거나 <span class="url">${esc(location.host + location.pathname)}</span> 에서</div>
@@ -361,16 +361,16 @@ function hostRound() {
 }
 function hostBoard(r) {
   const idx = MK.index.pre(r), iv = idx[idx.length - 1].c, ip = idx[idx.length - 2].c;
-  return `<div class="board-panel"><div class="row between wrap"><div><div class="faint b t14">KITC 종합지수 · 장 시작 전</div><div class="row" style="gap:10px;align-items:baseline"><b style="font-size:38px;font-weight:900;letter-spacing:-.03em" class="num">${iv.toFixed(2)}</b>${chgHtml(iv - ip, (iv / ip - 1) * 100, { noDiff: true })}</div></div><span class="chip mint">현재가 = 주문 체결 가격</span></div>
+  return `<div class="board-panel"><div class="row between wrap"><div><div class="faint b t14">주스피 · 장 시작 전</div><div class="row" style="gap:10px;align-items:baseline"><b style="font-size:38px;font-weight:900;letter-spacing:-.03em" class="num">${iv.toFixed(2)}</b>${chgHtml(iv - ip, (iv / ip - 1) * 100, { noDiff: true })}</div></div><span class="chip mint">현재가 = 주문 체결 가격</span></div>
     <div class="board-grid mt-m">${COMPANIES.map(c => boardTile(c, r)).join('')}</div>
     ${EN.products.length ? `<div class="board-sub">ETF · 채권</div><div class="board-grid prods">${assetsOf(EN.products).map(c => boardTile(c, r)).join('')}</div>` : ''}</div>`;
 }
 function boardTile(c, r) {
   const dc = MK.dayChange(c.k, r);
-  return `<div class="tile"><div class="th">${logo(c.k, 30)}<span class="nm">${c.name}</span></div><div class="px num">${fmt(MK.price(c.k, r))}</div><div class="pc ${cls(dc.diff)}">${arw(dc.diff)} ${pct(dc.pct)}</div><canvas data-spark="${c.k}|${r}" aria-hidden="true"></canvas></div>`;
+  return `<div class="tile"><div class="th">${logo(c.k, 30)}<span class="nm">${c.name}</span></div><div class="px num">${fmt(MK.price(c.k, r))}</div><div class="pc ${cls(dc.diff)}">${apct(dc.pct)}</div><canvas data-spark="${c.k}|${r}" aria-hidden="true"></canvas></div>`;
 }
 function hostClosing() {
-  return `<div class="opening"><div class="bell-ic">${BRAND.ICON.bell(44)}</div><h1 style="font-size:42px">주문 마감</h1><p class="muted t17 mt-s">주문을 체결하고 정산하는 중이에요<span class="dots"></span></p>
+  return `<div class="opening">${BRAND.kangaroo('coin', 128, '동전을 주머니에 넣는 캥거루')}<h1 style="font-size:42px">주문 마감</h1><p class="muted t17 mt-s">주문을 체결하고 정산하는 중이에요<span class="dots"></span></p>
     <button class="btn primary lg mt-l" id="closeBtn" data-act="hostClose" ${S.busy ? 'disabled' : ''}>${S.busy ? '체결·정산 중…' : '결과 다시 집계'}</button>
     <p class="faint t14 mt-s">10초 넘게 멈춰 있으면 다시 눌러 주세요. 여러 번 눌러도 두 번 계산되지 않아요.</p></div>`;
 }
@@ -388,7 +388,7 @@ function hostReveal() {
         <div class="row wrap"><span class="live-chip" id="rpBell">장 진행 중</span><button class="btn soft sm" data-act="replayAgain">${BRAND.ICON.refresh(16)} 다시 보기</button>${done ? '' : '<button class="btn soft sm" data-act="replaySkip">건너뛰기</button>'}</div></div>
       <div class="progress"><span id="rpProg"></span></div>
       <div id="rpShock" class="mt-m"></div>
-      <div class="idx-box mt-m"><div><div class="faint b t14">KITC 종합지수</div><div class="v num" id="rpIdx">${MK.index.at(r).toFixed(2)}</div><div class="d num" id="rpIdxC">0.00%</div></div><canvas id="rpIdxChart" aria-hidden="true"></canvas></div>
+      <div class="idx-box mt-m"><div><div class="faint b t14">주스피</div><div class="v num" id="rpIdx">${MK.index.at(r).toFixed(2)}</div><div class="d num" id="rpIdxC">0.00%</div></div><canvas id="rpIdxChart" aria-hidden="true"></canvas></div>
       <div class="board-grid" id="rpGrid">${tiles}</div>
       ${ptiles ? `<div class="board-sub">ETF · 채권</div><div class="board-grid prods" id="rpGridP">${ptiles}</div>` : ''}</section>
     <section id="rpResults" ${done ? '' : 'hidden'}>${hostResults(r)}</section>`;
@@ -445,7 +445,7 @@ function mountHostReplay() {
       const px = MK.roundTickOf(k, t >= N ? MK.sellPrice(k, r) : res.price), chg = (px / MK.price(k, r) - 1) * 100;
       const pe = $('tp-' + k), ce = $('tc-' + k);
       if (pe) { pe.textContent = fmt(px); pe.className = 'px num ' + cls(chg); }
-      if (ce) { ce.textContent = `${arw(chg)} ${pct(chg)}`; ce.className = 'pc ' + cls(chg); }
+      if (ce) { ce.textContent = `${apct(chg)}`; ce.className = 'pc ' + cls(chg); }
     });
     if (di !== HREPLAY.lastDay && t < N) {
       HREPLAY.lastDay = di;
@@ -489,12 +489,12 @@ function hostFinal() {
   const pod = (p, n) => p ? `<div class="pod p${n}">${BRAND.avatar(p.id, n === 1 ? 84 : 64)}<div class="who">${esc(p.name)}</div><div class="bal num">${won(p.balance)} <span class="${cls(p.balance - START)}">${pct((p.balance / START - 1) * 100, 1)}</span></div><div class="bar">${n}</div></div>` : '<div></div>';
   const aw = EN.awards(S.players, S.allSubs);
   const awVal = a => a.unit === 'pct' ? pct(a.value, 1) : a.unit === 'won' ? signedWon(a.value) : a.unit === 'stocks' ? `평균 ${a.value.toFixed(1)}종목` : a.unit === 'wins' ? `${a.value}라운드 수익` : '함정 종목 0개';
-  return `<div class="center"><h1 style="font-size:46px;font-weight:900">최종 순위</h1><p class="faint b t15 mt-s">${esc(LV.label)} · ${NROUNDS}라운드</p></div>
+  return `<div class="final-head">${BRAND.kangaroo('cheer', 120, '만세하는 캥거루')}<h1>최종 순위</h1><p class="faint b t15 mt-s">${esc(LV.label)} · ${NROUNDS}라운드</p></div>
     <div class="podium">${pod(ranked[1], 2)}${pod(ranked[0], 1)}${pod(ranked[2], 3)}</div>
     <div class="board-panel mt-l"><div class="panel-h"><h3>시상</h3></div><div class="awards">${aw.map(a => `<div class="award"><small>${esc(a.title)}</small><b>${esc(a.who.name)}</b><span>${awVal(a)}${a.note ? ' · ' + esc(a.note) : ''}</span></div>`).join('') || '<p class="muted">참가자가 없어요</p>'}</div></div>
     <div class="stats mt-m"><div class="stat"><small>참가 인원</small><b class="num">${ranked.length}명</b></div><div class="stat"><small>평균 수익률</small><b class="num ${cls(avg - START)}">${pct((avg / START - 1) * 100)}</b></div><div class="stat"><small>수익 낸 학생</small><b class="num">${winners}명</b></div><div class="stat"><small>최고 수익 종목</small><b style="font-size:19px">${best.name} <span class="up t15">${pct(best.cum, 1)}</span></b></div></div>
     <div class="board-panel mt-m"><div class="panel-h"><h3>전체 순위</h3><button class="btn soft sm" data-act="exportCsv">결과 내려받기 (CSV)</button></div><div class="lb cols">${leaderboard(S.players, 0, false)}</div></div>
-    <div class="board-panel mt-m"><div class="lesson">${NROUNDS}라운드 동안 가장 많이 오른 주식은 ${best.name}(${pct(best.cum, 1)})이었어요. 매 라운드 가장 많이 오른 종목에 전 재산을 넣었다면 ${won(perfect)}이 됐어요. 우리 반 1등은 ${esc((ranked[0] || {}).name || '-')}의 ${won((ranked[0] || {}).balance || START)}이에요.</div>
+    <div class="board-panel mt-m"><div class="lesson">${NROUNDS}라운드 동안 가장 많이 오른 주식은 ${best.name}(${pct(best.cum, 1)})${josa(best.name, '이었/였', true)}어요. 매 라운드 가장 많이 오른 종목에 전 재산을 넣었다면 ${won(perfect)}이 됐어요. 우리 반 1등은 ${esc((ranked[0] || {}).name || '-')}의 ${won((ranked[0] || {}).balance || START)}이에요.</div>
       <div class="row mt-m wrap"><button class="btn primary lg grow" data-act="hostRestart">같은 학생들과 다시 하기</button><button class="btn line lg" data-act="hostNewRoom">새 게임 만들기</button></div></div>`;
 }
 function confetti() {

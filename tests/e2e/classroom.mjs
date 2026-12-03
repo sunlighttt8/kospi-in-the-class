@@ -37,14 +37,19 @@ async function clickAct(c, act, arg) {
 async function answer(c, label) { await c.p.locator('[data-ask]', { hasText: label }).first().click(); }
 async function closeOverlays(c) {
   for (let i = 0; i < 4 && await c.p.locator('.overlay').count(); i++) {
-    await c.p.locator('.overlay [data-act="closeOverlay"]').first().click({ timeout: 3000 }).catch(() => {});
+    // 라운드 시작 뉴스 팝업에는 닫기 버튼이 없고 [자세히 읽기]만 있음
+    if (await c.p.locator('.nl-modal').count()) await c.p.locator('.nl-modal [data-act="newsletterRead"]').click({ timeout: 3000 }).catch(() => {});
+    else await c.p.locator('.overlay [data-act="closeOverlay"]').first().click({ timeout: 3000 }).catch(() => {});
     await c.p.waitForTimeout(200);
   }
 }
 // 새 라운드 뉴스레터 팝업: 라운드마다 한 번 뜸
 async function dismissNews(c) {
   await c.p.waitForSelector('.nl-modal', { timeout: 5000 }).catch(() => {});
-  if (await c.p.locator('.nl-modal').count()) await c.p.locator('.nl-modal .nl-foot [data-act="closeOverlay"]').click();
+  if (await c.p.locator('.nl-modal').count()) {
+    if (await c.p.locator('.nl-modal [data-act="closeOverlay"]').count()) throw new Error(`${c.name}: 뉴스 팝업에 닫기 버튼이 있으면 안 됨`);
+    await c.p.locator('.nl-modal [data-act="newsletterRead"]').click();
+  }
   await c.p.waitForFunction(() => !document.querySelector('.nl-modal'), null, { timeout: 3000 });
 }
 // 종목 → 상세 시트에서 바로 매수/매도 담기 (마감 전까지 폰에만)

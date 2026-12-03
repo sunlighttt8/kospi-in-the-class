@@ -1,5 +1,5 @@
 /* =============================================================================
-   코스피 인 더 클래스 — 공통 UI 도구
+   코스피 인더 주머니 — 공통 UI 도구
    ============================================================================= */
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,6 +10,7 @@ const signedWon = n => signed(n) + '원';
 const cls = n => n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
 const arw = n => n > 0 ? '▲' : n < 0 ? '▼' : '';
 const pct = (n, d = 2) => (n > 0 ? '+' : '') + (Number(n) || 0).toFixed(d) + '%';
+const apct = (n, d = 2) => arw(Number(n) || 0) + Math.abs(Number(n) || 0).toFixed(d) + '%';   // ▲1.68% · ▼0.68% (기호 + 색으로 방향, 숫자는 절댓값)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const coOf = k => COMPANIES.find(c => c.k === k) || productOf(k);      // 회사 또는 ETF·채권
 const assetsOf = keys => keys.map(coOf).filter(Boolean);
@@ -24,6 +25,9 @@ const SS = {
   set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { sessionStorage.removeItem(k); } catch (e) {} },
 };
+/* 받침에 맞는 조사: josa('한반도체', '이/가') → '한반도체가' · '이었/였' · '으로/로'도 */
+const hasBatchim = w => { const ch = String(w || '').trim().replace(/[)\]'"’”]+$/, '').slice(-1), c = ch.charCodeAt(0); if (c >= 0xAC00 && c <= 0xD7A3) return (c - 0xAC00) % 28; return /[013678lmnLMN]$/.test(ch) ? 1 : 0; };
+const josa = (w, pair, only) => { const [a, b] = pair.split('/'), j = hasBatchim(w); const p = pair === '으로/로' ? (j && j !== 8 ? a : b) : (j ? a : b); return only ? p : w + p; };
 const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const vibrate = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 
@@ -102,7 +106,7 @@ async function copyText(text, okMsg) {
 
 /* ---------- 상단 바 ---------- */
 function topbar(right, opt = {}) {
-  const title = opt.title || '코스피 인 더 클래스';
+  const title = opt.title || '코스피 인더 주머니';
   return `<header class="topbar ${opt.narrow ? 'narrow' : ''}"><div class="in">
     <button class="wordmark" data-act="${opt.home || 'home'}" aria-label="${esc(opt.homeLabel || '처음 화면')}">${BRAND.mark(opt.markSize || 32)}<span class="wm-text"><b>${esc(title)}</b>${opt.sub ? `<small>${esc(opt.sub)}</small>` : ''}</span></button>
     <div class="tb-right">${right || ''}</div></div></header>`;
@@ -114,7 +118,8 @@ const clockChip = (big) => `<span class="clock ${big ? 'big' : ''}" data-clock s
 /* ---------- 가격 표시 ---------- */
 function chgHtml(diff, pctv, opt = {}) {
   const c = cls(diff);
-  return `<span class="${c} num" style="font-weight:800">${opt.noArrow ? '' : arw(diff)}${opt.noDiff ? '' : fmt(Math.abs(diff)) + ' '}${opt.paren ? '(' : ''}${pct(pctv)}${opt.paren ? ')' : ''}</span>`;
+  if (opt.noDiff && !opt.noArrow) return `<span class="${c} num" style="font-weight:700">${apct(pctv)}</span>`;
+  return `<span class="${c} num" style="font-weight:700">${opt.noArrow ? '' : arw(diff)}${opt.noDiff ? '' : fmt(Math.abs(diff)) + ' '}${opt.paren ? '(' : ''}${pct(pctv)}${opt.paren ? ')' : ''}</span>`;
 }
 
 /* ---------- 이름 확인 (교실용 최소 필터) ---------- */

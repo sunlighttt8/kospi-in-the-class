@@ -28,7 +28,7 @@ try {
   await p.click('[data-act="soloBegin"]');
   await p.waitForSelector('.nl-modal'); await p.waitForTimeout(400);
   await p.screenshot({ path: OUT + tag + 's01b-newsletter.png' });
-  await p.click('.nl-foot .btn.line');
+  await p.click('.nl-modal [data-act="newsletterRead"]');
   await p.waitForSelector('.scrap'); await p.waitForTimeout(900);
   await p.screenshot({ path: OUT + tag + 's02-news-top.png' });
   if (await p.locator('.np-ind button.cell').count()) {
@@ -71,7 +71,7 @@ try {
       if (shots) await p.screenshot({ path: OUT + tag + 's08b-breaking.png' });
       await p.click('.breaking-modal [data-act="closeOverlay"]'); await p.waitForTimeout(300);
       if (shots) await p.screenshot({ path: OUT + tag + 's08d-wait-after-breaking.png' });
-      await p.click('[data-act="soloOpenNow"]');
+      await p.evaluate(() => ACT.soloOpen(true));   // 시간이 끝난 것처럼 (참여자가 먼저 열 수는 없음)
     }
   }
   await closeAndOpen(true);
@@ -85,7 +85,7 @@ try {
   await p.screenshot({ path: OUT + tag + 's12-result-table.png' });
   for (let r = 2; r <= 4; r++) {
     await p.click('[data-act="soloNext"]');
-    await p.waitForSelector('.nl-modal'); await p.click('.nl-foot .btn.line');
+    await p.waitForSelector('.nl-modal'); await p.click('.nl-modal [data-act="newsletterRead"]');
     if (r === 2) { await p.click('[data-act="tab"][data-arg="market"]'); await p.waitForTimeout(300); await p.screenshot({ path: OUT + tag + 's12b-market-holdings.png', fullPage: true }); }
     await closeAndOpen(false);
     await p.waitForSelector('#srp', { timeout: 10000 }); await p.click('[data-act="skipReplay"]'); await p.waitForTimeout(400);

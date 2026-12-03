@@ -2,7 +2,7 @@
   "name": "kitc-tests",
   "private": true,
   "type": "module",
-  "description": "Local-only test harness for 코스피 인 더 클래스. Never points at the production Supabase project.",
+  "description": "Local-only test harness for 코스피 인더 주머니. Never points at the production Supabase project.",
   "scripts": {
     "unit": "node --test unit/*.test.mjs",
     "backend": "node local-backend/server.mjs",

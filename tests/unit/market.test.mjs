@@ -45,12 +45,12 @@ test('charts end exactly on the settlement prices and every candle is valid', ()
 test('charts match the numbers quoted in the news', () => {
   const MARKET = g.get("gameFor('H')").MK, MM = g.get("gameFor('M')").MK;
   const threeMonth = (k, r) => { const pre = MARKET.pre(k, r); return (pre.at(-1).c / pre[pre.length - 61].c - 1) * 100; };
-  assert.ok(threeMonth('pharm', 1) >= 70, 'R1 푸른제약 "최근 3개월간 70% 넘게"');
-  const t2 = threeMonth('telecom', 2); assert.ok(t2 >= 85 && t2 <= 110, 'R2 두근게임 "3개월 동안 2배 가까이" ' + t2);
-  const pharm3 = MARKET.pre('pharm', 3); assert.ok(pharm3.at(-1).c / pharm3[0].o > 2.4, 'R3 푸른제약 "3배" 랠리');
+  assert.ok(threeMonth('pharm', 1) >= 70, 'R1 새싹제약 "최근 3개월간 70% 넘게"');
+  const t2 = threeMonth('telecom', 2); assert.ok(t2 >= 85 && t2 <= 110, 'R2 픽셀게임즈 "3개월 동안 2배 가까이" ' + t2);
+  const pharm3 = MARKET.pre('pharm', 3); assert.ok(pharm3.at(-1).c / pharm3[0].o > 2.4, 'R3 새싹제약 "3배" 랠리');
   const tm = p => (p.at(-1).c / p[p.length - 61].c - 1) * 100;
-  const m1 = tm(MM.pre('telecom', 1)); assert.ok(m1 >= 36 && m1 <= 46, '중등 R1 두근게임 "석 달 새 40%" ' + m1);
-  const m4 = tm(MM.pre('hwa', 4)); assert.ok(m4 >= 45 && m4 <= 56, '중등 R4 새솔케미칼 "석 달 새 50%" ' + m4);
+  const m1 = tm(MM.pre('telecom', 1)); assert.ok(m1 >= 36 && m1 <= 46, '중등 R1 픽셀게임즈 "석 달 새 40%" ' + m1);
+  const m4 = tm(MM.pre('hwa', 4)); assert.ok(m4 >= 45 && m4 <= 56, '중등 R4 톡톡케미칼 "석 달 새 50%" ' + m4);
 });
 
 test('market data is deterministic', () => forLevels((MARKET, L, code) => {

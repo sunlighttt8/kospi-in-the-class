@@ -1,4 +1,4 @@
-// Local-only PostgREST-compatible API for testing 코스피 인 더 클래스.
+// Local-only PostgREST-compatible API for testing 코스피 인더 주머니.
 //
 // It runs the production SQL (supabase/*.sql) on a throwaway local Postgres and executes
 // every request as the `anon` role with `request.headers` set — the same way Supabase's

@@ -1,5 +1,5 @@
 /* =============================================================================
-   코스피 인 더 클래스 — 첫 화면 · 입장 · 화면 전환 · 시작
+   코스피 인더 주머니 — 첫 화면 · 입장 · 화면 전환 · 시작
    · QR로 들어오면: 이 폰으로 들어갔던 방이면 바로 이어서, 개인 QR이면 재입장 코드로 이어서, 아니면 이름 입력
    · 진행 넘기기 QR로 들어오면 진행자 화면이 그대로 열림
    ============================================================================= */
@@ -39,11 +39,11 @@ function renderLanding(app) {
   const tiles = ['tech', 'elec', 'hwa', 'pharm', 'car', 'net'].map(k => `<div class="hb-tile" id="hb-${k}">${logo(k, 30)}<div class="grow" style="min-width:0"><div class="nm">${coOf(k).name}</div><div class="hb-q"><span class="px num" id="hbp-${k}"></span><span class="pc num" id="hbc-${k}"></span></div></div></div>`).join('');
   app.innerHTML = topbar('', { home: 'noop' }) + `<main class="landing">
     <section class="copy">
+      <div class="hero-kanga">${BRAND.kangaroo('wave', 112, '손을 흔드는 캥거루 마스코트')}<p class="hero-bubble">기사 읽고, 주머니에 쏙!<br>같이 투자해 볼까요?</p></div>
       <h1>경제 기사로 하는<br>모의투자 수업</h1>
-      <p class="lede">학생들은 코스피일보 기사를 읽고 가상 회사 10곳의 주식을 사요. 중등·고등은 ETF·채권·레버리지도 사고팔 수 있어요. 주문이 마감되면 한 달 치 주가가 10초 동안 움직이고, 수익률로 순위가 갈려요.</p>
+      <p class="lede">학생들은 주스피일보 기사를 읽고 가상 회사 10곳의 주식을 사요. 중등·고등은 ETF·채권·레버리지도 사고팔 수 있어요. 주문이 마감되면 한 달 치 주가가 10초 동안 움직이고, 수익률로 순위가 갈려요.</p>
       ${resume}
       <div class="join-card">
-        <span class="mascot-peek">${BRAND.mascot(58).replace('kitc-mascot', 'kitc-mascot bob')}</span>
         <label class="lbl" for="landCode">학생은 선생님 화면의 입장 코드를 입력하세요</label>
         <div class="row"><input class="field code-input" id="landCode" maxlength="7" inputmode="numeric" pattern="[0-9 ]*" placeholder="000 000" autocomplete="off" spellcheck="false" aria-label="입장 코드 숫자 6자리"><button class="btn primary lg" data-act="landJoin">입장</button></div>
       </div>
@@ -56,7 +56,7 @@ function renderLanding(app) {
       <p class="legal">게임 속 회사, 기사, 주가는 실제 사례를 참고해 만든 가상 자료예요. 국내 증시처럼 오르면 <span class="up b">▲ 붉은색</span>, 내리면 <span class="down b">▼ 푸른색</span>으로 표시해요. ${esc(VERSION_LABEL)}</p>
     </section>
     <section class="hero-board" aria-label="지난 장 다시보기 시세판">
-      <div class="hb-top"><div class="hb-idx"><small>KITC 종합지수 · 다시보기</small><b class="num" id="hbIdx">0</b><span class="d num" id="hbIdxC"></span></div><div class="hb-date"><div id="hbLv"></div><div id="hbDate" class="num"></div></div></div>
+      <div class="hb-top"><div class="hb-idx"><small>주스피 · 다시보기</small><b class="num" id="hbIdx">0</b><span class="d num" id="hbIdxC"></span></div><div class="hb-date"><div id="hbLv"></div><div id="hbDate" class="num"></div></div></div>
       <canvas class="hb-chart" id="hbChart" aria-hidden="true"></canvas>
       <div class="hb-grid">${tiles}</div>
     </section></main>`;
@@ -79,7 +79,7 @@ function startHero() {
     if (reduceMotion() && t < N) sc.t0 = now - N * DAY;
     const iv = CHARTS.lineFrame(cv, sc.idx, t, { h: 120, base: sc.idx[0] }).value;
     const i0 = sc.idx[0];
-    $('hbIdx').textContent = iv.toFixed(2); const c = $('hbIdxC'); c.textContent = `${arw(iv - i0)} ${pct((iv / i0 - 1) * 100)}`; c.className = 'd num ' + cls(iv - i0);
+    $('hbIdx').textContent = iv.toFixed(2); const c = $('hbIdxC'); c.textContent = `${apct((iv / i0 - 1) * 100)}`; c.className = 'd num ' + cls(iv - i0);
     const di = Math.min(N - 1, Math.floor(t)), d = sc.g.MK.dates(sc.r).post[di];
     $('hbLv').textContent = `${sc.g.L.name} · ${sc.r}라운드`;
     $('hbDate').textContent = sc.g.L.yearless ? d.slice(5).replace('-', '.') : d.replace(/-/g, '.');
