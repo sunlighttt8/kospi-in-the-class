@@ -16,15 +16,15 @@ ACT.soloStart = () => {
 function renderSoloSetup(app) {
   const saved = LS.get(SOLO_KEY);
   document.body.classList.remove('paper-bg');
-  const cards = LEVEL_ORDER.map(code => { const L = LEVELS[code]; return `<button class="lcard ${S.setupLevel === code ? 'on' : ''}" data-act="soloLevel" data-arg="${code}" aria-pressed="${S.setupLevel === code}"><div class="lt"><b>${L.label}</b><span class="chk">${BRAND.ICON.check(16)}</span></div><p>${esc(L.pitch)}</p></button>`; }).join('');
+  const cards = LEVEL_ORDER.map(code => { const L = LEVELS[code]; return `<button class="lcard compact ${S.setupLevel === code ? 'on' : ''}" data-act="soloLevel" data-arg="${code}" aria-pressed="${S.setupLevel === code}"><div class="lt"><b>${L.label}</b><span class="chk">${BRAND.ICON.check(16)}</span></div></button>`; }).join('');
   app.innerHTML = topbar('', { narrow: true, home: 'home' }) + `<main class="page free">
-    <div class="form-head"><h1>혼자 연습</h1><p>AI 투자자 11명과 ${NROUNDS}라운드 수익률을 겨뤄요. 제목만 보고 사는 AI, 기사 속 숫자까지 읽는 AI, 한 종목에 다 거는 AI가 섞여 있어요.</p></div>
-    ${saved && saved.room && saved.room.stage !== 'final' ? `<button class="resume-card" style="margin:0 0 14px" data-act="soloResume"><span class="ic">${BRAND.ICON.play(20)}</span><span><b>하던 게임 이어서 하기</b><span>${esc((LEVELS[saved.level] || LEVELS.H).label)} · ${saved.room.round}라운드</span></span><span class="go">이어하기</span></button>` : ''}
-    <label class="lbl">난이도</label><div class="col">${cards}</div>
+    <div class="form-head"><h1>혼자 연습</h1></div>
+    ${saved && saved.room && saved.room.stage !== 'final' ? `<button class="resume-card" style="margin:0 0 16px" data-act="soloResume"><span class="ic">${BRAND.ICON.play(20)}</span><span><b>하던 게임</b><span>${esc((LEVELS[saved.level] || LEVELS.H).label)} · ${saved.room.round}라운드</span></span><span class="go">이어하기</span></button>` : ''}
+    <label class="lbl">난이도</label><div class="level-pick">${cards}</div>
     <div class="mt-m">${productsOption(false)}</div>
-    <label class="lbl mt-l" for="soloName">이름 (선택)</label><input class="field" id="soloName" maxlength="14" placeholder="나" value="${esc((saved && saved.name) || '')}">
-    <button class="btn primary lg block mt-m" data-act="soloBegin">게임 시작</button>
-    <div class="card-h mt-l"><h3>이번 상대 AI 투자자</h3><span class="faint t13">옆으로 넘겨 보기</span></div>
+    <label class="lbl mt-l" for="soloName">이름</label><input class="field" id="soloName" maxlength="14" placeholder="나" value="${esc((saved && saved.name) || '')}">
+    <button class="btn primary lg block mt-l" data-act="soloBegin">게임 시작</button>
+    <div class="card-h mt-xl"><h3>상대 AI <span class="cnt">11</span></h3></div>
     <div class="bot-cards" role="list">${BOT_ROSTER.slice(0, 11).map(([n, st], i) => botCard('bot' + i, n, st)).join('')}</div>
     <div class="center mt-m"><button class="link" data-act="home">처음 화면으로</button></div></main>`;
 }
@@ -93,7 +93,7 @@ ACT.soloOpen = async auto => {
   LOCAL.players.forEach(p => { p.balance = newBal[p.id]; });
   LOCAL.room.stage = 'reveal'; soloSave(); soloSync(); soloOpening = false; S.targetRound = -1; lastSig = ''; paint(true);
 };
-function soloNextButton() { return `<button class="btn primary lg block mt-m" data-act="soloNext">${S.room.round >= NROUNDS ? '최종 순위 보기' : `${S.room.round + 1}라운드로`}</button>`; }
+function soloNextButton() { return `<button class="btn primary lg block mt-l" data-act="soloNext">${S.room.round >= NROUNDS ? '최종 순위' : `${S.room.round + 1}라운드`}</button>`; }
 ACT.soloNext = () => {
   if (LOCAL.room.round >= NROUNDS) { LOCAL.room.stage = 'final'; SOUND.fanfare(); }
   else { LOCAL.room.round++; LOCAL.room.stage = 'round'; LOCAL.room.deadline = new Date(CLOCK.now() + LV.timer * 1000).toISOString(); S.tab = 'news'; SOUND.whoosh(); }
@@ -111,7 +111,7 @@ function botCard(id, name, style) {
 function soloFinalButtons() {
   const ranked = [...LOCAL.players].sort((a, b) => Number(b.balance) - Number(a.balance));
   const rows = ranked.map((p, i) => `<div class="lbrow ${p.id === 'me' ? 'me' : ''} ${i < 3 ? 'top' : ''}"><span class="rk">${i + 1}</span>${BRAND.avatar(p.id, 32)}<span class="nm">${esc(p.name)}${p.style ? ` <span class="faint t12">AI ${EN.BOT_STYLES[p.style].label}</span>` : ''}</span><span class="rt"><span class="bal">${won(p.balance)}</span><br><span class="sub ${cls(p.balance - START)}">${pct((p.balance / START - 1) * 100, 1)}</span></span></div>`).join('');
-  return `<section class="card mt-m"><div class="card-h"><h3>AI 투자자와의 순위</h3></div><div class="lb">${rows}</div>
+  return `<section class="card mt-m"><div class="card-h"><h3>순위</h3></div><div class="lb">${rows}</div>
     <p class="hint">헤드라인파는 제목만 보고, 분석파는 기사 속 숫자까지 읽고 투자했어요.</p></section>
     <div class="row mt-m"><button class="btn primary lg grow" data-act="soloAgain">같은 난이도로 다시</button><button class="btn line lg" data-act="soloStart">난이도 바꾸기</button></div>`;
 }

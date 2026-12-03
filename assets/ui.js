@@ -89,7 +89,7 @@ function notifyBox(title, body) { return ask(title, body, [{ label: '확인', va
 /* ---------- 테마 (밝은 화면 한 가지) ---------- */
 function applyTheme() {
   document.documentElement.dataset.theme = 'light'; document.body.dataset.theme = 'light';
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = '#FFFFFF';
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = '#FAF9F6';
   return 'light';
 }
 
@@ -118,8 +118,8 @@ const clockChip = (big) => `<span class="clock ${big ? 'big' : ''}" data-clock s
 /* ---------- 가격 표시 ---------- */
 function chgHtml(diff, pctv, opt = {}) {
   const c = cls(diff);
-  if (opt.noDiff && !opt.noArrow) return `<span class="${c} num" style="font-weight:700">${apct(pctv)}</span>`;
-  return `<span class="${c} num" style="font-weight:700">${opt.noArrow ? '' : arw(diff)}${opt.noDiff ? '' : fmt(Math.abs(diff)) + ' '}${opt.paren ? '(' : ''}${pct(pctv)}${opt.paren ? ')' : ''}</span>`;
+  if (opt.noDiff && !opt.noArrow) return `<span class="${c} num chg">${apct(pctv)}</span>`;
+  return `<span class="${c} num chg">${opt.noArrow ? '' : arw(diff)}${opt.noDiff ? '' : fmt(Math.abs(diff)) + ' '}${opt.paren ? '(' : ''}${pct(pctv)}${opt.paren ? ')' : ''}</span>`;
 }
 
 /* ---------- 이름 확인 (교실용 최소 필터) ---------- */

@@ -26,7 +26,7 @@ window.addEventListener('hashchange', () => {
 ACT.indicator = arg => {
   const [r, i] = String(arg).split('|').map(Number), html = PAPER.indicatorSheet(LV, r, i); if (!html) return;
   if (S.role === 'host') openOverlay(`<div class="ind-wrap"><button class="sheet-x ind-x" data-act="closeOverlay" aria-label="닫기">×</button>${html}<button class="btn primary lg block mt-l" data-act="closeOverlay">닫기</button></div>`, { center: true, kind: 'indicator', back: true });
-  else openOverlay(`<div class="ind-pad">${html}</div>`, { title: '시장 지표 알아보기', kind: 'indicator', back: true });
+  else openOverlay(`<div class="ind-pad">${html}</div>`, { title: '시장 지표', kind: 'indicator', back: true });
 };
 
 /* ---------- 첫 화면 ---------- */
@@ -34,29 +34,27 @@ let HERO = null;
 function renderLanding(app) {
   applyTheme();
   const hs = LIVE_OK ? fresh(LS.get(SK_HOST)) : null, ss = LIVE_OK ? fresh(LS.get(SK_STU)) : null, so = LS.get(SOLO_KEY);
-  const resume = (ss ? `<button class="resume-card" data-act="resumeStu"><span class="ic">${BRAND.ICON.play(20)}</span><span><b>학생으로 이어하기</b><span>${esc(ss.name)} · 입장 코드 ${esc(fmtCode(ss.roomCode))}</span></span><span class="go">이어하기</span></button>` : '')
-    + (hs ? `<button class="resume-card" data-act="resumeHost"><span class="ic">${BRAND.ICON.teacher(20)}</span><span><b>진행 중인 수업으로 돌아가기</b><span>${channelOf(hs.roomId) ? '채널 ' + channelOf(hs.roomId) + ' · ' : ''}입장 코드 ${esc(fmtCode(hs.roomCode))} · ${esc((LEVELS[hs.level] || LEVELS.H).label)}</span></span><span class="go">돌아가기</span></button>` : '');
-  const tiles = ['tech', 'elec', 'hwa', 'pharm', 'car', 'net'].map(k => `<div class="hb-tile" id="hb-${k}">${logo(k, 30)}<div class="grow" style="min-width:0"><div class="nm">${coOf(k).name}</div><div class="hb-q"><span class="px num" id="hbp-${k}"></span><span class="pc num" id="hbc-${k}"></span></div></div></div>`).join('');
+  const resume = (ss ? `<button class="resume-card" data-act="resumeStu"><span class="ic">${BRAND.ICON.play(20)}</span><span><b>${esc(ss.name)}</b><span class="num">${esc(fmtCode(ss.roomCode))}</span></span><span class="go">이어하기</span></button>` : '')
+    + (hs ? `<button class="resume-card" data-act="resumeHost"><span class="ic">${BRAND.ICON.teacher(20)}</span><span><b>진행 중인 수업</b><span class="num">${channelOf(hs.roomId) ? '채널 ' + channelOf(hs.roomId) + ' · ' : ''}${esc(fmtCode(hs.roomCode))} · ${esc((LEVELS[hs.level] || LEVELS.H).label)}</span></span><span class="go">돌아가기</span></button>` : '');
+  const tiles = ['tech', 'elec', 'hwa', 'pharm', 'car', 'net'].map(k => `<div class="hb-tile" id="hb-${k}">${logo(k, 36)}<div class="grow" style="min-width:0"><div class="nm">${coOf(k).name}</div><div class="hb-q"><span class="px num" id="hbp-${k}"></span><span class="pc num" id="hbc-${k}"></span></div></div></div>`).join('');
   app.innerHTML = topbar('', { home: 'noop' }) + `<main class="landing">
     <section class="copy">
-      <div class="hero-kanga">${BRAND.kangaroo('wave', 112, '손을 흔드는 캥거루 마스코트')}<p class="hero-bubble">기사 읽고, 주머니에 쏙!<br>같이 투자해 볼까요?</p></div>
-      <h1>경제 기사로 하는<br>모의투자 수업</h1>
-      <p class="lede">학생들은 주스피일보 기사를 읽고 가상 회사 10곳의 주식을 사요. 중등·고등은 ETF·채권·레버리지도 사고팔 수 있어요. 주문이 마감되면 한 달 치 주가가 10초 동안 움직이고, 수익률로 순위가 갈려요.</p>
+      <div class="hero">${BRAND.kangaroo('wave', 128, '손을 흔드는 캥거루 마스코트')}<h1>경제 기사로 하는<br>모의투자 게임</h1></div>
       ${resume}
       <div class="join-card">
-        <label class="lbl" for="landCode">학생은 선생님 화면의 입장 코드를 입력하세요</label>
+        <label class="lbl" for="landCode">입장 코드</label>
         <div class="row"><input class="field code-input" id="landCode" maxlength="7" inputmode="numeric" pattern="[0-9 ]*" placeholder="000 000" autocomplete="off" spellcheck="false" aria-label="입장 코드 숫자 6자리"><button class="btn primary lg" data-act="landJoin">입장</button></div>
       </div>
-      <div class="roles">
-        <button class="role" data-act="hostStart"><span class="ic">${BRAND.ICON.teacher(20)}</span><span><b>수업 열기</b><br><span>선생님용. 내 게임 목록에서 새 게임을 만들고 프로젝터로 진행해요.</span></span></button>
-        <button class="role" data-act="soloStart"><span class="ic">${BRAND.ICON.robot(20)}</span><span><b>혼자 연습</b><br><span>AI 투자자 11명과 수익률을 겨뤄요.${so && so.room && so.room.stage !== 'final' ? ' 하던 게임이 있어요.' : ''}</span></span></button>
-        <button class="role" data-act="demoFromLanding"><span class="ic">${BRAND.ICON.screen(20)}</span><span><b>진행 화면 미리 보기</b><br><span>AI 학생 12명으로 수업 한 판을 돌려 봐요.</span></span></button>
-      </div>
-      ${LIVE_OK ? '' : '<div class="notice warn mt-m">서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요. 혼자 연습과 미리 보기는 인터넷 없이도 돼요.</div>'}
-      <p class="legal">게임 속 회사, 기사, 주가는 실제 사례를 참고해 만든 가상 자료예요. 국내 증시처럼 오르면 <span class="up b">▲ 붉은색</span>, 내리면 <span class="down b">▼ 푸른색</span>으로 표시해요. ${esc(VERSION_LABEL)}</p>
+      <nav class="roles" aria-label="다른 방법">
+        <button class="role" data-act="hostStart"><span class="ic">${BRAND.ICON.teacher(20)}</span><b>수업 열기</b></button>
+        <button class="role" data-act="soloStart"><span class="ic">${BRAND.ICON.robot(20)}</span><b>혼자 연습</b>${so && so.room && so.room.stage !== 'final' ? '<span class="chip accent">이어서</span>' : ''}</button>
+        <button class="role" data-act="demoFromLanding"><span class="ic">${BRAND.ICON.screen(20)}</span><b>진행 화면 미리 보기</b></button>
+      </nav>
+      ${LIVE_OK ? '' : '<div class="notice warn mt-m">서버에 연결하지 못했어요. 혼자 연습과 미리 보기는 할 수 있어요.</div>'}
+      <p class="legal">회사·기사·주가는 모두 가상이에요 · ${esc(VERSION_LABEL)}</p>
     </section>
     <section class="hero-board" aria-label="지난 장 다시보기 시세판">
-      <div class="hb-top"><div class="hb-idx"><small>주스피 · 다시보기</small><b class="num" id="hbIdx">0</b><span class="d num" id="hbIdxC"></span></div><div class="hb-date"><div id="hbLv"></div><div id="hbDate" class="num"></div></div></div>
+      <div class="hb-top"><div class="hb-idx"><small>주스피</small><b class="num" id="hbIdx">0</b><span class="d num" id="hbIdxC"></span></div><div class="hb-date"><div id="hbLv"></div><div id="hbDate" class="num"></div></div></div>
       <canvas class="hb-chart" id="hbChart" aria-hidden="true"></canvas>
       <div class="hb-grid">${tiles}</div>
     </section></main>`;
@@ -118,18 +116,18 @@ function renderJoin(app, opts = {}) {
   S.role = 'student'; applyTheme('student'); document.body.classList.remove('paper-bg');
   const rec = code ? minePlayer(code) : null;
   app.innerHTML = topbar('', { narrow: true }) + `<main class="page free">
-    <div class="form-head"><h1>${opts.busyMsg ? '다시 들어가는 중' : '게임에 입장하기'}</h1><p>${opts.busyMsg ? esc(opts.busyMsg) : '선생님 화면의 입장 코드와 내 이름을 넣어 주세요.'}</p></div>
+    <div class="form-head"><h1>${opts.busyMsg ? '다시 들어가는 중' : '게임 입장'}</h1>${opts.busyMsg ? `<p>${esc(opts.busyMsg)}</p>` : ''}</div>
     ${opts.busyMsg ? '<section class="card wait"><div class="spinner"></div></section>' : `
-    ${rec && !opts.msg ? `<button class="resume-card" style="margin:0 0 12px" data-act="resumeMine" data-arg="${esc(code)}"><span class="ic">${BRAND.ICON.play(20)}</span><span><b>${esc(rec.name)} 님으로 이어서 하기</b><span>이 폰으로 들어갔던 게임이에요 · ${esc(fmtCode(code))}</span></span><span class="go">이어하기</span></button>` : ''}
+    ${rec && !opts.msg ? `<button class="resume-card" style="margin:0 0 12px" data-act="resumeMine" data-arg="${esc(code)}"><span class="ic">${BRAND.ICON.play(20)}</span><span><b>${esc(rec.name)}</b><span class="num">${esc(fmtCode(code))}</span></span><span class="go">이어하기</span></button>` : ''}
     <section class="card">
-      <label class="lbl" for="joinCode">입장 코드 (숫자 6자리)</label>
+      <label class="lbl" for="joinCode">입장 코드</label>
       <input class="field code-input" id="joinCode" maxlength="7" inputmode="numeric" pattern="[0-9 ]*" placeholder="000 000" value="${esc(code)}" autocomplete="off" spellcheck="false">
       <label class="lbl mt-m" for="joinName">이름</label>
       <input class="field" id="joinName" maxlength="14" placeholder="예) 3반 김하늘" value="${esc(opts.name || '')}" autocomplete="off">
-      <button class="btn primary lg block mt-m" id="joinBtn" data-act="join">입장하기</button>
+      <button class="btn primary lg block mt-l" id="joinBtn" data-act="join">입장</button>
       <div class="err" id="joinErr" role="alert" ${opts.msg ? '' : 'style="display:none"'}>${esc(opts.msg || '')}</div>
-      <details class="rejoin-box" ${opts.rejoin ? 'open' : ''}><summary>다른 폰이나 브라우저에서 이어하기</summary>
-        <p class="t14 muted">선생님께 내 이름을 말하고 <b>다시 들어오기 QR</b>을 찍으면 바로 이어져요. QR을 못 찍으면 위에 입장 코드와 처음과 같은 이름을 넣고, 선생님이 알려 준 4자리 숫자를 입력하세요.</p>
+      <details class="rejoin-box" ${opts.rejoin ? 'open' : ''}><summary>다른 폰에서 이어하기</summary>
+        <p class="t14 muted">선생님께 받은 <b>다시 들어오기 QR</b>을 찍거나, 위에 처음 이름을 넣고 4자리 숫자를 입력하세요.</p>
         <input class="field code-input mt-s" id="rjCode" maxlength="4" inputmode="numeric" placeholder="0000" autocomplete="off" aria-label="재입장 코드 4자리">
         <button class="btn line block mt-s" data-act="rejoin">이어하기</button></details>
       ${LIVE_OK ? '' : '<div class="notice warn mt-m">서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.</div>'}
@@ -166,7 +164,7 @@ async function importHostKey(code, key, ch) {
     const room = await findRoom(code);
     if (!room) { S.role = null; S.mode = null; S.hostKey = null; render(); return notifyBox('방을 찾을 수 없어요', '방이 닫혔거나 코드가 바뀌었어요.'); }
     resumeHost({ roomId: room.id, roomCode: room.code, level: levelFromCode(room.code), key, ch: Number(ch) || null });
-    toast('진행을 넘겨받았어요. 이 기기에서 이어서 진행할 수 있어요', 3200);
+    toast('진행을 넘겨받았어요', 2600);
   } catch (e) { notifyBox('진행을 넘겨받지 못했어요', '인터넷 연결을 확인하고 QR을 다시 찍어 주세요.<br><small class="faint">(' + esc(e.message) + ')</small>'); }
 }
 
@@ -214,7 +212,7 @@ window.addEventListener('unhandledrejection', e => { console.error(e.reason); })
 (function boot() {
   const me = document.querySelector('script[src*="assets/main.js"]');
   const v = me && (me.src.match(/[?&]v=([^&]+)/) || [])[1];
-  if (v && v !== KITC_VERSION) { const b = document.createElement('div'); b.id = 'verBanner'; b.className = 'show'; b.innerHTML = '새 버전이 나왔어요. <button class="btn sm primary" onclick="location.reload()">새로고침</button>'; document.body.appendChild(b); }
+  if (v && v !== KITC_VERSION) { const b = document.createElement('div'); b.id = 'verBanner'; b.className = 'show'; b.innerHTML = '새 버전이 있어요 <button class="btn sm primary" onclick="location.reload()">새로고침</button>'; document.body.appendChild(b); }
   const icon = document.querySelector('link[rel="icon"]'); if (icon) icon.href = BRAND.favicon();
   applyTheme();
   const h = location.hash, P = hashParams(), hs = fresh(LS.get(SK_HOST)), ss = fresh(LS.get(SK_STU));

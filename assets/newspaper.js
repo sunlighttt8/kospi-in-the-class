@@ -1,11 +1,11 @@
 /* =============================================================================
    코스피 인더 주머니 — 주스피일보 (주머니경제 신문)
-   · 학생 폰(뉴스 탭): 앱처럼 읽기 쉬운 지면 — 제호 → 시장 지표(누르면 설명) → 기사 카드(모두 왼쪽 글 · 오른쪽 그림) → 용어
+   · 학생 폰(뉴스 탭): 뉴스레터 한 장 — 가운데 제호 → 시장 지표 줄(누르면 설명) → 기사(괘선으로 나눔, 모두 왼쪽 글 · 오른쪽 그림) → 용어
    · 진행자 화면: 종이 신문 1면 · 새 라운드 뉴스 팝업(주스피일보 한 장: 기사 제목 + 그림 2단)
    · 삽화는 ILLUST(픽셀 도트), 인포그래픽은 기사에 나온 숫자만 그립니다(주가 정답과 무관)
    ============================================================================= */
 const PAPER = (() => {
-  const T0 = '#1E3A36', T20 = '#4F6964', APR0 = '#F08A5D', MINT0 = '#5FD3B4';
+  const INK = '#2A2420', INK2 = '#6E6A62', CORAL = '#CC785C', SAND = '#EADBC8', AXIS = '#D9D2C5';
   const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function dateText(L, r, withWeek = true) {
@@ -22,10 +22,10 @@ const PAPER = (() => {
   }
   const dirOf = s => /^[▲+]/.test(s) ? 'up' : /^[▼−-]/.test(s) ? 'down' : 'flat';
 
-  /* ---------- 인포그래픽 (딥틸 선 + 강조색 1개) ---------- */
-  function gfx(g, theme) {
+  /* ---------- 인포그래픽 (먹색 선 + 코랄 강조 한 개, 테두리 없음) ---------- */
+  function gfx(g) {
     if (!g) return '';
-    const app = theme === 'app', T = app ? '#333D4B' : T0, T2 = app ? '#8B95A1' : T20, APR = app ? '#3182F6' : APR0, MINT = app ? '#B6D5FF' : MINT0, DOT = app ? '#FFFFFF' : '#FFF6E8';
+    const app = true, T = INK, T2 = INK2, APR = CORAL, MINT = SAND, DOT = '#FFFFFF';
     const W = 320, H = 136, padL = 8, padR = 8, top = 20, bot = 22;
     const vals = g.pts.map(p => p[1]); const n = vals.length;
     const f = v => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString('ko-KR') : (Math.round(v * 100) / 100).toString());
@@ -35,22 +35,22 @@ const PAPER = (() => {
       const max = Math.max(...vals.map(Math.abs)) || 1, bh = 26;
       g.pts.forEach(([lab, v], i) => {
         const y = top + 6 + i * (bh + 18), w = (W - 116) * Math.abs(v) / max, last = i === n - 1;
-        body += `<text x="${padL}" y="${y + bh / 2 + 4}" style="${font};font-size:12.5px;font-weight:700" fill="${T}">${esc(lab)}</text>`;
+        body += `<text x="${padL}" y="${y + bh / 2 + 4}" style="${font};font-size:12.5px;font-weight:600" fill="${T}">${esc(lab)}</text>`;
         body += `<rect x="88" y="${y}" width="${w.toFixed(1)}" height="${bh}" rx="3" fill="${last ? APR : MINT}" stroke="${app ? 'none' : T}" stroke-width="1.4"/>`;
-        body += `<text x="${(88 + w + 6).toFixed(1)}" y="${y + bh / 2 + 5}" style="${font};font-size:13.5px;font-weight:800" fill="${T}">${f(v)}</text>`;
+        body += `<text x="${(88 + w + 6).toFixed(1)}" y="${y + bh / 2 + 5}" style="${font};font-size:13.5px;font-weight:700" fill="${T}">${f(v)}</text>`;
       });
     } else {
       let min = Math.min(...vals, g.kind === 'bar' ? 0 : Infinity), max = Math.max(...vals, g.kind === 'bar' ? 0 : -Infinity);
       if (g.kind !== 'bar') { const p = (max - min) * 0.25 || 1; min -= p; max += p * 0.6; }
       const plotH = H - top - bot, X = i => padL + 16 + (W - padL - padR - 32) * (n === 1 ? 0.5 : i / (n - 1)), Y = v => top + plotH * (1 - (v - min) / (max - min || 1));
-      body += `<line x1="${padL}" x2="${W - padR}" y1="${Y(g.kind === 'bar' ? 0 : min).toFixed(1)}" y2="${Y(g.kind === 'bar' ? 0 : min).toFixed(1)}" stroke="${app ? '#D1D6DB' : T}" stroke-width="1.2"/>`;
+      body += `<line x1="${padL}" x2="${W - padR}" y1="${Y(g.kind === 'bar' ? 0 : min).toFixed(1)}" y2="${Y(g.kind === 'bar' ? 0 : min).toFixed(1)}" stroke="${AXIS}" stroke-width="1.2"/>`;
       if (g.kind === 'bar') {
         const bw = Math.min(30, (W - 40) / n * 0.55);
         g.pts.forEach(([lab, v], i) => {
           const x = X(i), y0 = Y(0), y1 = Y(v), last = i === n - 1;
           body += `<rect x="${(x - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" rx="${app ? 4 : 2}" fill="${last ? APR : MINT}" stroke="${app ? 'none' : T}" stroke-width="1.3"/>`;
-          body += `<text x="${x.toFixed(1)}" y="${(v >= 0 ? y1 - 5 : y1 + 14).toFixed(1)}" text-anchor="middle" style="${font};font-size:12px;font-weight:800" fill="${T}">${f(v)}</text>`;
-          body += `<text x="${x.toFixed(1)}" y="${H - 6}" text-anchor="middle" style="${font};font-size:11.5px;font-weight:600" fill="${T2}">${esc(lab)}</text>`;
+          body += `<text x="${x.toFixed(1)}" y="${(v >= 0 ? y1 - 5 : y1 + 14).toFixed(1)}" text-anchor="middle" style="${font};font-size:12px;font-weight:700" fill="${T}">${f(v)}</text>`;
+          body += `<text x="${x.toFixed(1)}" y="${H - 6}" text-anchor="middle" style="${font};font-size:11.5px;font-weight:500" fill="${T2}">${esc(lab)}</text>`;
         });
       } else {
         let d = '';
@@ -58,12 +58,12 @@ const PAPER = (() => {
           if (g.kind === 'step' && i > 0) d += ` L${X(i).toFixed(1)} ${Y(vals[i - 1]).toFixed(1)}`;
           d += `${i ? ' L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`;
         });
-        body += `<path d="${d}" fill="none" stroke="${app ? APR : T}" stroke-width="${app ? 2.6 : 2.4}" stroke-linejoin="round" stroke-linecap="round"/>`;
+        body += `<path d="${d}" fill="none" stroke="${T}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
         g.pts.forEach(([lab, v], i) => {
           const last = i === n - 1, first = i === 0;
-          body += `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${last ? 5 : 3.2}" fill="${last ? APR : DOT}" stroke="${app ? APR : T}" stroke-width="${app ? 2 : 1.6}"/>`;
-          if (first || last || g.kind === 'step') body += `<text x="${X(i).toFixed(1)}" y="${(Y(v) - 9).toFixed(1)}" text-anchor="middle" style="${font};font-size:${last ? 13.5 : 11.5}px;font-weight:800" fill="${T}">${f(v)}</text>`;
-          body += `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" style="${font};font-size:11.5px;font-weight:600" fill="${T2}">${esc(lab)}</text>`;
+          body += `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${last ? 5 : 3.2}" fill="${last ? APR : DOT}" stroke="${last ? APR : T}" stroke-width="1.8"/>`;
+          if (first || last || g.kind === 'step') body += `<text x="${X(i).toFixed(1)}" y="${(Y(v) - 9).toFixed(1)}" text-anchor="middle" style="${font};font-size:${last ? 13.5 : 11.5}px;font-weight:700" fill="${T}">${f(v)}</text>`;
+          body += `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" style="${font};font-size:11.5px;font-weight:500" fill="${T2}">${esc(lab)}</text>`;
         });
       }
     }
@@ -84,7 +84,7 @@ const PAPER = (() => {
   /* 시장 지표 3칸: 누르면 설명 (학생·진행자 모두) */
   function indicators(L, r) {
     const m = L.ROUNDS[r].macro; if (!m) return '';
-    return `<div class="np-ind"><div class="lab"><b>시장 지표</b><small>${shortDate(L, r)}</small><span class="tap">눌러서 알아보기</span></div>
+    return `<div class="np-ind"><div class="lab"><b>시장 지표</b><small>${shortDate(L, r)}</small></div>
       ${m.map(([a, b, c], i) => `<button class="cell" data-act="indicator" data-arg="${r}|${i}" aria-label="${esc(a)} ${esc(b)} ${esc(c)} 설명 보기"><small>${esc(a)}</small><b>${esc(b)}</b><i class="${dirOf(c)}">${esc(c)}</i></button>`).join('')}</div>`;
   }
   /* 지표 설명 창 */
@@ -121,7 +121,7 @@ const PAPER = (() => {
   const leadIndex = items => Math.max(0, items.findIndex(x => x.page === 'A1' || x.page === '1면'));
   const ordered = items => { const li = leadIndex(items); return [items[li], ...items.filter((_, i) => i !== li)]; };
 
-  /* ---------- 학생 뉴스 탭: 모든 기사가 같은 모양 (왼쪽 글 · 오른쪽 그림) ---------- */
+  /* ---------- 학생 뉴스 탭: 뉴스레터 — 모든 기사가 같은 모양 (왼쪽 글 · 오른쪽 그림), 기사 사이는 괘선 ---------- */
   function newsArticle(L, r, it, opts = {}) {
     const fig = it.breaking ? '' : `<figure class="art-fig">${ILLUST.svg(ILLUST.keyFor(it), { square: true })}</figure>`;
     const by = it.breaking ? '주스피일보 호외' : [it.page, it.by ? it.by + ' 기자' : ''].filter(Boolean).join(' · ');
@@ -130,7 +130,7 @@ const PAPER = (() => {
       <h3 class="art-hd">${esc(it.hd)}</h3>
       ${it.sub ? `<p class="art-sub">${esc(it.sub)}</p>` : ''}
       <div class="art-body">${fig}<p>${linkify(it.bd, opts.interactive)}</p></div>
-      ${gfx(it.gfx, 'app')}
+      ${gfx(it.gfx)}
     </article>`;
   }
   function scrapbook(L, r, opts = {}) {
@@ -138,19 +138,18 @@ const PAPER = (() => {
     const R = L.ROUNDS[r], items = ordered(L.NEWS[r].items);
     const brk = opts.breaking && L.BREAKING && L.BREAKING[r] ? { ...L.BREAKING[r], breaking: true } : null;
     const t = L.NEWS[r].terms || [];
-    const mk = typeof BRAND !== 'undefined' && BRAND.kangaroo ? BRAND.kangaroo('read', 72) : '';
-    return `<section class="scrap news" aria-label="${r}라운드 주스피일보">
-      <header class="news-mast ${mk ? 'has-k' : ''}">
-        <div class="nm-row"><span class="nm-name">주스피일보</span></div>
-        <div class="nm-sub"><span class="nm-era">${esc(R.era || R.label)}</span><span>${dateText(L, r)}</span></div>
-        <div class="nm-sub" style="margin-top:6px"><span>${esc(R.issue || '')}${R.weather ? ' · ' + esc(R.weather) : ''}</span></div>
-        ${mk}
+    const mk = typeof BRAND !== 'undefined' && BRAND.kangaroo ? BRAND.kangaroo('read', 44) : '';
+    return `<section class="news scrap" aria-label="${r}라운드 주스피일보">
+      <header class="news-mast">
+        <div class="nm-meta"><span>${esc(R.issue || '')}</span><span>${dateText(L, r)}</span></div>
+        <h2 class="nm-name">주스피일보</h2>
+        <div class="nm-tag"><span>${esc(R.era || R.label)}</span></div>
       </header>
-      ${R.macro ? `${indicators(L, r)}<p class="ind-tip">지표를 누르면 무슨 뜻인지 알려 줘요</p>` : ''}
+      ${R.macro ? indicators(L, r) : ''}
       ${brk ? newsArticle(L, r, brk, opts) : ''}
       ${items.map(it => newsArticle(L, r, it, opts)).join('')}
       ${t.length ? `<aside class="news-terms"><h4>기사 속 경제 용어</h4><dl>${t.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl></aside>` : ''}
-      <footer class="news-foot"><span>자료=주스피리서치</span><span>그래픽=주스피일보</span></footer>
+      <footer class="news-foot">${mk}<span>자료=주스피리서치 · 그래픽=주스피일보${R.weather ? ' · ' + esc(R.weather) : ''}</span></footer>
     </section>`;
   }
   /* ---------- 진행자용 1면 ---------- */
@@ -174,7 +173,7 @@ const PAPER = (() => {
   function breakingModal(L, r, opts = {}) {
     const b = L.BREAKING[r];
     const btns = opts.done ? `<div class="row mt-m" style="gap:8px"><button class="btn line lg grow" data-act="closeOverlay">그대로 두기</button><button class="btn primary lg grow" data-act="editOrders">주문 고치기</button></div>`
-      : `<button class="btn primary lg block mt-m" data-act="closeOverlay">확인하고 주문 다시 보기</button>`;
+      : `<button class="btn primary lg block mt-m" data-act="closeOverlay">확인</button>`;
     return `<div class="breaking-modal np" role="alertdialog" aria-labelledby="brk-hd">
       <div class="bh"><span class="siren"></span>속보</div>
       <div class="bb paper"><div class="np-meta"><span>주스피일보 호외</span><span>${dateText(L, r)}</span></div>

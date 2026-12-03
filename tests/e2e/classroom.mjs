@@ -197,7 +197,7 @@ try {
     await A.p.waitForFunction(() => document.querySelectorAll('.wlist .wp').length === 3 && document.querySelectorAll('.wlist .wp.done').length === 2, null, { timeout: 15000 });
     log('student done-list shows 2/3');
   } else {
-    assert.match(await A.p.textContent('.wait-card'), /선생님 화면/, 'without the SQL the wait screen points to the teacher screen');
+    assert.equal(await A.p.locator('.wait-card .wlist').count(), 0, 'without the SQL the wait screen shows no classmate list');
   }
   await shot(A, '09-student-wait', true);
   await finish(B);

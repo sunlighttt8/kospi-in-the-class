@@ -8,7 +8,7 @@
 
 /* ---------- 시작 · 방 만들기 ---------- */
 ACT.hostStart = () => {
-  if (!LIVE_OK) return notifyBox('온라인 서버에 연결되지 않았어요', '인터넷 연결을 확인해 주세요. 그동안 <b>AI 학생으로 미리 보기</b>로 진행 화면을 볼 수 있어요.');
+  if (!LIVE_OK) return notifyBox('서버에 연결되지 않았어요', '인터넷 연결을 확인해 주세요. <b>AI 학생으로 미리 보기</b>는 할 수 있어요.');
   // 예전 버전에서 진행하던 방도 목록에 넣어 둠
   const saved = fresh(LS.get(SK_HOST)); if (saved && !gameList().some(g => g.roomId === saved.roomId)) recordGame({ roomId: saved.roomId, code: saved.roomCode, level: saved.level, ch: nextChannel(), stage: 'lobby', round: 0, players: 0 });
   stopPolling(); Object.assign(S, { role: 'host', mode: 'dash', room: null, roomId: null, roomCode: null, players: [] });
@@ -27,8 +27,8 @@ function renderHostDash(app) {
         ${g.top ? `<div class="t14 mt-s">1등 <b>${esc(g.top.name)}</b> <span class="${cls(g.top.balance - START)} b">${pct((g.top.balance / START - 1) * 100, 1)}</span></div>` : ''}</div>
       <div class="acts"><button class="btn ${live ? 'primary' : 'line'}" data-act="openGame" data-arg="${g.roomId}">${live ? '이어서 진행' : '결과 보기'}</button><button class="x-btn" data-act="forgetGame" data-arg="${g.roomId}" aria-label="목록에서 빼기">×</button></div></article>`; };
   app.innerHTML = topbar(`<button class="btn primary" data-act="hostNewGame">${BRAND.ICON.plus(18)} 새 게임</button>`, { sub: '진행자' }) + `<main class="stage dash">
-    <div class="rhead"><div><h1>내 게임</h1><p class="muted t15 mt-s">이 기기에서 만든 게임이에요. 진행 중인 게임은 이어서 진행할 수 있어요.</p></div></div>
-    ${list.length ? `<section class="game-list">${list.map(row).join('')}</section>` : `<section class="board-panel empty-dash center">${BRAND.kangaroo('sleep', 120)}<h2 class="mt-m">아직 만든 게임이 없어요</h2><p class="muted mt-s">새 게임을 만들면 채널 번호, 입장 QR, 입장 코드가 바로 나와요.</p><button class="btn primary lg mt-l" data-act="hostNewGame">${BRAND.ICON.plus(18)} 새 게임 만들기</button></section>`}
+    <div class="rhead"><div><h1>내 게임</h1></div></div>
+    ${list.length ? `<section class="game-list">${list.map(row).join('')}</section>` : `<section class="board-panel empty-dash center">${BRAND.kangaroo('sleep', 120)}<h2 class="mt-m">아직 만든 게임이 없어요</h2><button class="btn primary lg mt-l" data-act="hostNewGame">${BRAND.ICON.plus(18)} 새 게임 만들기</button></section>`}
     <div class="center mt-l"><button class="link" data-act="home">처음 화면으로</button></div></main>`;
 }
 /* 목록의 상태를 서버 기준으로 새로 고침 (최근 8개) */
@@ -53,27 +53,26 @@ ACT.hostNewGame = () => { S.mode = 'setup'; S.setupLevel = S.setupLevel || 'M'; 
 ACT.toggleProducts = () => { S.setupProducts = S.setupProducts === false; render(); };
 /* 새 게임·혼자 연습 공통: ETF·채권 켜기 (중등·고등만) */
 function productsOption(forLive) {
-  const L = LEVELS[S.setupLevel || 'M']; if (!L.products) return `<div class="prod-opt off"><span class="po-ic">${BRAND.ICON.info(18)}</span><p class="t14 muted">초등은 회사 주식 10종목만으로 진행해요. ETF·채권·레버리지는 중등·고등에서 나와요.</p></div>`;
+  const L = LEVELS[S.setupLevel || 'M']; if (!L.products) return `<div class="prod-opt off"><span class="po-ic">${BRAND.ICON.info(18)}</span><p class="t14 muted">초등은 주식 10종목으로 진행해요</p></div>`;
   if (forLive && !FEATURES.checked) checkFeatures().then(() => { if (S.role === 'host' && S.mode === 'setup') render(); });
   const ready = !forLive || FEATURES.products, on = ready && S.setupProducts !== false;
   const names = L.products.map(k => productOf(k).kind).filter((v, i, a) => a.indexOf(v) === i).join(' · ');
   return `<div class="prod-opt ${on ? 'on' : ''}"><button class="switch" role="switch" aria-checked="${on}" data-act="toggleProducts" ${ready ? '' : 'disabled'}><span></span></button>
-    <div class="grow"><b>주식과 함께 ${names}도 사고팔기</b><p class="t14 muted mt-xs">${ready ? (L.products.includes('inv') ? '지수 ETF, 국고채 ETF, 하루 2배 레버리지, 지수와 반대로 가는 인버스가 종목 탭에 함께 나와요.' : '지수 ETF, 국고채 ETF, 하루 2배 레버리지가 종목 탭에 함께 나와요.')
-      : !FEATURES.checked ? '서버 확인 중…' : FEATURES.offline ? '서버에 연결되지 않아 확인하지 못했어요. 인터넷 연결을 확인해 주세요.' : '실제 수업에서 쓰려면 서버 업데이트(SQL 한 번)가 필요해요. AI 학생 미리 보기와 혼자 연습에서는 바로 써 볼 수 있어요.'}</p></div></div>`;
+    <div class="grow"><b>${names} 함께 사고팔기</b><div class="po-ks">${L.products.map(k => logo(k, 28)).join('')}</div>${ready ? '' : `<p class="t14 muted mt-xs">${!FEATURES.checked ? '서버 확인 중…' : FEATURES.offline ? '서버에 연결되지 않아 확인하지 못했어요.' : '실제 수업에서는 서버 업데이트(SQL 한 번)가 필요해요. 미리 보기·혼자 연습에서는 쓸 수 있어요.'}</p>`}</div></div>`;
 }
 ACT.hostDash = () => { stopPolling(); closeOverlay(true); Object.assign(S, { role: 'host', mode: 'dash', room: null, roomId: null, roomCode: null, players: [], hostKey: null }); LS.del(SK_HOST); location.hash = '#/games'; render(); refreshGameList(); };
 function renderHostSetup(app) {
   const cards = LEVEL_ORDER.map(code => { const L = LEVELS[code]; const nb = Object.keys(L.BREAKING || {}).length, ns = Object.values(L.SHOCKS || {}).reduce((s, x) => s + x.length, 0);
     return `<button class="lcard ${S.setupLevel === code ? 'on' : ''}" data-act="pickLevel" data-arg="${code}" aria-pressed="${S.setupLevel === code}">
       <div class="lt"><b>${L.label}</b><span class="chk">${BRAND.ICON.check(16)}</span></div>
-      <p>${esc(L.pitch)}</p>
+      <p class="cur">${esc(L.curriculum)}</p>
       <ul>${L.focus.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
-      <p class="faint t13">${esc(L.curriculum)}. 기사 ${Object.values(L.NEWS).reduce((s, n) => s + n.items.length, 0)}건, 속보 ${nb}번, 장중 돌발 ${ns}번, 라운드마다 ${fmtMin(L.timer)}.</p></button>`; }).join('');
+      <dl class="lstat"><div><dt>라운드</dt><dd>${fmtMin(L.timer)}</dd></div><div><dt>기사</dt><dd>${Object.values(L.NEWS).reduce((s, n) => s + n.items.length, 0)}</dd></div><div><dt>속보</dt><dd>${nb}</dd></div><div><dt>돌발</dt><dd>${ns}</dd></div></dl></button>`; }).join('');
   app.innerHTML = topbar(`${soundBtn()}`, { sub: '진행자 · 새 게임', home: 'hostDash', homeLabel: '내 게임' }) + `<main class="stage">
-    <div class="rhead"><div><h1>새 게임 만들기</h1><p class="muted t15 mt-s">학생 학년에 맞는 기사와 주가 움직임으로 진행돼요. 난이도를 고르고 [게임 생성]을 누르세요.</p></div></div>
+    <div class="rhead"><div><h1>새 게임</h1></div></div>
     <div class="level-cards">${cards}</div>
     <div class="mt-m">${productsOption(true)}</div>
-    <div class="board-panel mt-m setup-foot"><div><h3>${LEVELS[S.setupLevel].label} · ${NROUNDS}라운드</h3><p class="muted t14 mt-s">게임을 만들면 채널 번호, 입장 QR, 숫자 6자리 입장 코드가 바로 나와요. 학생은 앱 설치 없이 휴대폰 브라우저로 들어오고, 늦게 와도 중간에 들어올 수 있어요.</p></div>
+    <div class="board-panel mt-m setup-foot"><div><h3>${LEVELS[S.setupLevel].label} · ${NROUNDS}라운드</h3></div>
       <div class="btns"><button class="btn line lg" data-act="demoStart">AI 학생으로 미리 보기</button><button class="btn primary lg" data-act="createRoom">게임 생성</button></div></div>
     <div class="center mt-l"><button class="link" data-act="hostDash">내 게임 목록으로</button></div></main>`;
 }
@@ -112,7 +111,7 @@ function resumeHost(s) {
 ACT.hostLeave = async () => {
   closeOverlay(true);
   if (S.mode === 'demo') { const ok = await ask('미리 보기를 끝낼까요?', ''); if (!ok) return; clearInterval(demoTimer); stopPolling(); S.role = null; S.mode = null; S.room = null; location.hash = '#/'; return render(); }
-  const ok = await ask('내 게임 목록으로 갈까요?', '방과 학생들의 기록은 그대로 남아요. 목록에서 [이어서 진행]을 누르면 돌아와요. 학생들은 그동안 기다리고 있어요.');
+  const ok = await ask('내 게임 목록으로 갈까요?', '방은 그대로 남아요. 목록에서 [이어서 진행]으로 돌아올 수 있어요.');
   if (!ok) return;
   ACT.hostDash();
 };
@@ -157,13 +156,13 @@ ACT.hostClose = async how => {
   const auto = how === 'auto';
   if (S.room.stage === 'round' && !auto) {
     if (breakingPending()) {
-      const v = await ask('이번 라운드에는 속보가 있어요', '속보를 내보내면 모든 학생 화면에 기사가 뜨고, 1분 뒤에 주문이 마감돼요.', [{ label: '취소', value: null, style: 'line' }, { label: '속보 없이 마감', value: 'close', style: 'line' }, { label: '속보 내보내기', value: 'brk', style: 'primary' }]);
+      const v = await ask('이번 라운드에는 속보가 있어요', '속보를 내보내면 1분 뒤에 주문이 마감돼요.', [{ label: '취소', value: null, style: 'line' }, { label: '속보 없이 마감', value: 'close', style: 'line' }, { label: '속보 내보내기', value: 'brk', style: 'primary' }]);
       if (v === 'brk') return ACT.hostBreaking();
       if (v !== 'close') return;
     } else {
       const ordered = new Set(S.subs.map(s => s.player_id)), notYet = S.players.filter(p => !ordered.has(p.id)).length, ms = remainMs();
       if (S.mode === 'live' && notYet > 0 && !(ms != null && ms <= 0)) {
-        const ok = await ask('주문을 마감할까요?', `아직 [주문 마감]을 누르지 않은 학생이 <b>${notYet}명</b> 있어요.<br>마감하면 그 학생들이 담아 둔 주문도 자동으로 접수되고, 아무것도 담지 않은 학생은 가진 종목을 그대로 들고 가요.`, [{ label: '조금 더 기다리기', value: false, style: 'line' }, { label: '마감하고 장 시작', value: true, style: 'primary' }]);
+        const ok = await ask('주문을 마감할까요?', `아직 마감하지 않은 학생 <b>${notYet}명</b> · 담아 둔 주문은 자동으로 접수돼요.`, [{ label: '조금 더 기다리기', value: false, style: 'line' }, { label: '마감하고 장 시작', value: true, style: 'primary' }]);
         if (!ok) return;
       }
     }
@@ -189,7 +188,7 @@ ACT.hostClose = async how => {
       await sleep(S.mode === 'live' ? 400 : 900);
       await API.updateRoom({ stage: 'reveal', deadline: null });
     }
-  } catch (e) { notifyBox('정산 중 문제가 생겼어요', e.code === 'NOHOST' ? esc(e.message) : '[결과 다시 집계]를 눌러 주세요. 여러 번 눌러도 중복 계산되지 않아요.<br><small class="faint">(' + esc(e.message) + ')</small>'); }
+  } catch (e) { notifyBox('정산 중 문제가 생겼어요', e.code === 'NOHOST' ? esc(e.message) : '[결과 다시 집계]를 눌러 주세요. 중복 계산되지 않아요.<br><small class="faint">(' + esc(e.message) + ')</small>'); }
   S.busy = false; lastSig = ''; if (S.mode === 'live') await tickHost(); else demoSync(); paint(true);
 };
 ACT.hostRestart = async () => {
@@ -214,7 +213,7 @@ ACT.hostPlayer = id => {
       <div class="muted t15">총자산 <b class="num">${won(p.balance)}</b>${S.room && S.room.stage === 'round' ? (ordered ? ' · 이번 라운드 주문 마감' : ' · 아직 마감 전') : ''}</div>
       <div><label class="lbl" for="rnName">이름 바꾸기</label>
       <div class="row"><input class="field grow" id="rnName" maxlength="14" value="${esc(p.name)}"><button class="btn primary" data-act="hostRename" data-arg="${p.id}">바꾸기</button></div></div>
-      ${S.mode === 'live' ? `<div class="divider" style="margin:2px 0"></div><div><h3>다른 폰으로 이어하기</h3><p class="muted t14 mt-s">같은 폰이면 입장 QR만 다시 찍으면 돼요. 폰이나 브라우저가 바뀌었을 때 이 학생에게만 개인 QR을 보여 주세요.</p></div>
+      ${S.mode === 'live' ? `<div class="divider" style="margin:2px 0"></div><div><h3>다른 폰으로 이어하기</h3><p class="muted t14 mt-s">폰이나 브라우저가 바뀐 학생에게만 보여 주세요.</p></div>
       <div id="rjOut"><button class="btn line block" data-act="hostIssueRejoin" data-arg="${p.id}">${BRAND.ICON.qr(18)} 다시 들어오기 QR 만들기</button></div>` : ''}</div>`, { center: true, title: p.name });
 };
 ACT.hostRename = id => {
@@ -232,8 +231,8 @@ ACT.hostIssueRejoin = async id => {
     const code = await q(sb.rpc('issue_rejoin_code', { p_player: id }));
     const url = joinURL(S.roomCode) + '&rj=' + encodeURIComponent(code) + '&n=' + encodeURIComponent(p.name);
     if (out) out.innerHTML = `<div class="pqr"><div class="qr">${qrSvg(url, p.name + ' 다시 들어오기 QR')}</div>
-      <div class="faint t13 b mt-m">QR이 안 되면 입장 코드와 이름을 넣고 이 숫자를 입력</div><div class="code4 num">${esc(code)}</div>
-      <p class="notice warn mt-s t13">30분 동안 한 번만 쓸 수 있어요. 다른 학생이 먼저 찍지 않도록 ${esc(p.name)} 학생에게만 보여 주세요.</p></div>`;
+      <div class="faint t13 mt-m">재입장 숫자</div><div class="code4 px-font">${esc(code)}</div>
+      <p class="notice warn mt-s t13">30분 동안 한 번만 쓸 수 있어요. ${esc(p.name)} 학생에게만 보여 주세요.</p></div>`;
   } catch (e) { if (out) out.innerHTML = `<div class="err">코드를 만들지 못했어요: ${esc(e.message)}</div>`; }
 };
 
@@ -241,10 +240,10 @@ ACT.hostIssueRejoin = async id => {
 ACT.hostQR = () => {
   if (!S.roomCode) return;
   const live = S.mode === 'live', url = joinURL(S.roomCode);
-  const list = S.players.length ? S.players.map(p => `<button data-act="${live ? 'hostPlayer' : 'noop'}" data-arg="${p.id}"><span class="row" style="gap:10px;font-size:inherit;color:inherit">${BRAND.avatar(p.id, 28)}${esc(p.name)}</span><span>${live ? '개인 QR' : 'AI 학생'}</span></button>`).join('') : '<p class="empty">아직 입장한 학생이 없어요.</p>';
-  openOverlay(`<div class="qr-modal"><div class="center"><div class="qr">${qrSvg(url, '학생 입장 QR 코드')}</div>${channelOf(S.roomId) ? `<div class="ch-badge mt-m">채널 <b>${channelOf(S.roomId)}</b></div>` : ''}<div class="faint t13 b mt-s">입장 코드</div><div class="big-code px-font">${esc(fmtCode(S.roomCode))}</div><div class="faint t13 b mt-s">${esc(location.host + location.pathname)}</div></div>
-      <div><h3>튕긴 학생 다시 들어오기</h3>
-        <div class="steps"><b>같은 폰</b>이면 이 QR을 다시 찍거나 입장 코드와 같은 이름을 넣으면 하던 곳부터 이어져요.<br><b>폰이나 브라우저가 바뀌었다면</b> 아래에서 이름을 눌러 개인 QR을 보여 주세요.<br>늦게 온 학생은 이 QR로 새로 들어와 ${won(START)}으로 시작해요.</div>
+  const list = S.players.length ? S.players.map(p => `<button data-act="${live ? 'hostPlayer' : 'noop'}" data-arg="${p.id}"><span class="row" style="gap:10px;font-size:inherit;color:inherit">${BRAND.avatar(p.id, 28)}${esc(p.name)}</span><span>${live ? '개인 QR' : 'AI 학생'}</span></button>`).join('') : '<p class="empty">아직 입장한 학생이 없어요</p>';
+  openOverlay(`<div class="qr-modal"><div class="center"><div class="qr">${qrSvg(url, '학생 입장 QR 코드')}</div>${channelOf(S.roomId) ? `<div class="ch-badge mt-m">채널 <b class="px-font">${channelOf(S.roomId)}</b></div>` : ''}<div class="faint t13 mt-s">입장 코드</div><div class="big-code px-font">${esc(fmtCode(S.roomCode))}</div><div class="faint t13 mt-s">${esc(location.host + location.pathname)}</div></div>
+      <div><h3>튕긴 학생</h3>
+        <ul class="steps"><li><b>같은 폰</b> 이 QR을 다시 찍어요</li><li><b>다른 폰</b> 아래 이름을 눌러 개인 QR을 보여 줘요</li></ul>
         <div class="qr-list mt-m">${list}</div></div></div>`, { wide: true, title: '학생 입장 QR', kind: 'qr' });
 };
 
@@ -252,11 +251,11 @@ ACT.hostQR = () => {
 ACT.hostMenu = () => {
   const item = (act, icon, t, sub) => `<button data-act="${act}"><span class="ic">${icon}</span><span class="grow">${t}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
   openOverlay(`<div class="menu-list">
-      ${item('hostQR', BRAND.ICON.qr(20), '학생 입장 QR', '튕긴 학생 다시 들어오기, 늦게 온 학생 입장')}
-      ${S.mode === 'live' ? item('hostHandoff', BRAND.ICON.devices(20), '다른 기기에서 이어서 진행', '노트북이 꺼졌을 때 휴대폰이나 다른 컴퓨터로 진행 넘기기') : ''}
+      ${item('hostQR', BRAND.ICON.qr(20), '학생 입장 QR', '')}
+      ${S.mode === 'live' ? item('hostHandoff', BRAND.ICON.devices(20), '다른 기기에서 이어서 진행', '') : ''}
       ${S.room && S.room.stage === 'round' ? item('hostNews', BRAND.ICON.news(20), '신문 크게 보기', '') : ''}
       ${item('toggleSound', SOUND.enabled() ? BRAND.ICON.soundOn(20) : BRAND.ICON.soundOff(20), SOUND.enabled() ? '효과음 끄기' : '효과음 켜기', '')}
-      ${item('hostLeave', BRAND.ICON.home(20), S.mode === 'demo' ? '미리 보기 끝내기' : '내 게임 목록으로', S.mode === 'live' ? '방은 그대로 남아요' : '')}</div>`, { center: true, title: '진행 메뉴', kind: 'menu' });
+      ${item('hostLeave', BRAND.ICON.home(20), S.mode === 'demo' ? '미리 보기 끝내기' : '내 게임 목록으로', '')}</div>`, { center: true, title: '진행 메뉴', kind: 'menu' });
 };
 ACT.hostHandoff = async () => {
   const ok = await ask('다른 기기로 진행을 넘길까요?', '진행 권한이 담긴 QR을 보여 줘요. <b>프로젝터 화면 공유를 잠시 끄고</b>, 이어서 진행할 휴대폰이나 컴퓨터로만 찍어 주세요. 학생이 찍으면 그 학생이 진행할 수 있게 돼요.', [{ label: '취소', value: false, style: 'line' }, { label: 'QR 보기', value: true, style: 'dark' }]);
@@ -264,9 +263,9 @@ ACT.hostHandoff = async () => {
   const key = S.hostKey || GAME_TOKEN;
   const url = location.origin + location.pathname + '#/host?code=' + S.roomCode + '&key=' + key + (channelOf(S.roomId) ? '&ch=' + channelOf(S.roomId) : '');
   openOverlay(`<div class="pqr"><div class="qr">${qrSvg(url, '진행 넘기기 QR')}</div>
-      <p class="muted t14 mt-m">새 기기에서 이 QR을 찍으면 방 <b>${esc(S.roomCode)}</b>의 진행 화면이 그대로 열려요. 이 기기에서도 계속 진행할 수 있어요.</p>
+      <p class="muted t14 mt-m">새 기기에서 찍으면 이 방의 진행 화면이 열려요.</p>
       <div class="row mt-m"><button class="btn line grow" id="hoCopy">${BRAND.ICON.copy(18)} 링크 복사</button><button class="btn dark grow" data-act="closeOverlay">닫기</button></div>
-      <p class="faint t12 mt-s">2분 뒤 이 창은 저절로 닫혀요.</p></div>`, { center: true, title: '다른 기기에서 이어서 진행', kind: 'handoff' });
+      <p class="faint t12 mt-s">2분 뒤 저절로 닫혀요</p></div>`, { center: true, title: '다른 기기에서 이어서 진행', kind: 'handoff' });
   const c = $('hoCopy'); if (c) c.addEventListener('click', () => copyText(url, '진행 링크를 복사했어요. 학생에게 보내지 마세요.'));
   const el = OVERLAY && OVERLAY.el; setTimeout(() => { if (OVERLAY && OVERLAY.el === el) closeOverlay(true); }, 120000);
 };
@@ -296,14 +295,14 @@ function renderHost(app) {
     <button class="tb-btn" data-act="hostQR" aria-label="학생 입장 QR">${BRAND.ICON.qr(18)}<span class="tx">입장 QR</span></button>
     <button class="icon-btn" data-act="hostMenu" aria-label="진행 메뉴">${BRAND.ICON.more(20)}</button>`;
   let body = '';
-  if (!R) body = `<div class="board-panel wait"><div class="spinner"></div><h2 class="mt-m">방에 다시 연결하는 중<span class="dots"></span></h2><p class="muted t14 mt-s">방 ${esc(S.roomCode || '')} · 진행 상황은 서버에 그대로 있어요.</p></div>`;
+  if (!R) body = `<div class="board-panel wait"><div class="spinner"></div><h2 class="mt-m">방에 다시 연결하는 중<span class="dots"></span></h2></div>`;
   else if (R.stage === 'lobby') body = hostLobby();
   else if (R.stage === 'round') body = hostRound();
   else if (R.stage === 'closing') body = hostClosing();
   else if (R.stage === 'reveal') body = hostReveal();
   else if (R.stage === 'final') body = hostFinal();
   const ch = channelOf(S.roomId);
-  app.innerHTML = topbar(right, { home: 'hostLeave', homeLabel: '내 게임', sub: (S.mode === 'demo' ? '미리 보기 · ' : ch ? `채널 ${ch} · ` : '') + LV.label }) + `<main class="stage">${body}<div class="center mt-l"><button class="link" data-act="hostLeave">${S.mode === 'demo' ? '미리 보기 끝내기' : '내 게임 목록으로'}</button></div></main>`;
+  app.innerHTML = topbar(right, { home: 'hostLeave', homeLabel: '내 게임', sub: (S.mode === 'demo' ? '미리 보기 · ' : ch ? `채널 ${ch} · ` : '') + LV.label }) + `<main class="stage">${body}</main>`;
   afterHostRender();
 }
 function afterHostRender() {
@@ -316,25 +315,24 @@ function afterHostRender() {
 const fmtMin = sec => sec % 60 ? `${Math.floor(sec / 60)}분 ${sec % 60}초` : `${sec / 60}분`;
 function playerChips(showOrder) {
   const ordered = new Set(S.subs.map(s => s.player_id));
-  if (!S.players.length) return `<div class="empty" style="padding:28px 0">아직 입장한 학생이 없어요<span class="dots"></span></div>`;
+  if (!S.players.length) return `<div class="empty" style="padding:28px 0">학생을 기다리는 중<span class="dots"></span></div>`;
   const fresh = !showOrder && S.newIds ? S.newIds : new Set();
   return `<div class="pchips">${S.players.map(p => { const d = showOrder && ordered.has(p.id); return `<button class="pchip ${d ? 'done' : ''} ${fresh.has(p.id) ? 'new' : ''}" data-act="${S.mode === 'live' || S.mode === 'demo' ? 'hostPlayer' : 'noop'}" data-arg="${p.id}">${BRAND.avatar(p.id, 30)}<span class="nm">${esc(p.name)}</span>${d ? `<span class="st">${BRAND.ICON.check(16)}</span>` : ''}</button>`; }).join('')}</div>`;
 }
 function hostLobby() {
-  const tape = COMPANIES.map(c => `<span class="it">${logo(c.k, 24)}${c.name} <span class="num">${fmt(MK.price(c.k, 1))}</span></span>`).join('');
+  const tape = COMPANIES.map(c => `<span class="it">${logo(c.k, 30)}${c.name} <span class="num">${fmt(MK.price(c.k, 1))}</span></span>`).join('');
   const ch = channelOf(S.roomId);
   return `<div class="lobby">
     <section class="board-panel center join-panel">
       <span class="peek">${BRAND.kangaroo(S.players.length ? 'wave' : 'sleep', 96).replace('class="kanga ', 'class="kanga bob ')}</span>
-      <div class="row" style="justify-content:center;gap:10px">${ch ? `<div class="ch-badge">채널 <b>${ch}</b></div>` : ''}${levelChip(S.level)}${S.products ? '<span class="chip sky">ETF·채권</span>' : ''}</div>
+      <div class="row" style="justify-content:center;gap:10px">${ch ? `<div class="ch-badge">채널 <b class="px-font">${ch}</b></div>` : ''}${levelChip(S.level)}${S.products ? '<span class="chip">ETF·채권</span>' : ''}</div>
       <div class="qr mt-l" id="qrBox" aria-label="입장 QR"></div>
-      <div class="join-steps mt-m">휴대폰 카메라로 QR을 찍거나 <span class="url">${esc(location.host + location.pathname)}</span> 에서</div>
-      <div class="code-box"><div class="faint t14 b">입장 코드</div><div class="big-code px-font">${esc(fmtCode(S.roomCode))}</div></div></section>
+      <div class="join-url mt-m">${esc(location.host + location.pathname)}</div>
+      <div class="code-box"><div class="faint t14">입장 코드</div><div class="big-code px-font">${esc(fmtCode(S.roomCode))}</div></div></section>
     <section class="col gap-l">
-      <div class="board-panel"><div class="row between"><h2>들어온 학생</h2><div class="count-big px-font">${S.players.length}<span class="faint" style="font-size:22px"> 명</span></div></div>
+      <div class="board-panel"><div class="row between"><h2>참가자</h2><div class="count-big px-font">${S.players.length}<span class="unit">명</span></div></div>
         <div class="mt-m lobby-list">${playerChips(false)}</div></div>
-      <button class="btn primary xl block ${S.players.length ? 'glow' : ''}" data-act="hostStartGame" ${S.players.length ? '' : 'disabled'}>${S.players.length ? `게임 시작 · ${S.players.length}명` : '학생을 기다리는 중'}</button>
-      <div class="notice">학생이 들어오는 대로 위 목록에 바로 나타나요. 늦게 온 학생도 중간에 들어와 ${won(START)}으로 시작해요. 게임 중에도 위쪽 <b>입장 QR</b>을 누르면 QR과 입장 코드를 다시 볼 수 있어요.</div>
+      <button class="btn primary xl block ${S.players.length ? 'glow' : ''}" data-act="hostStartGame" ${S.players.length ? '' : 'disabled'}>게임 시작</button>
     </section></div>
     <div class="tape-ticker mt-l" aria-hidden="true"><div class="inner">${tape}${tape}</div></div>`;
 }
@@ -348,31 +346,31 @@ function hostRound() {
       <div class="seg"><button class="${S.hostTab !== 'board' ? 'on' : ''}" data-act="hostTab" data-arg="paper">신문</button><button class="${S.hostTab === 'board' ? 'on' : ''}" data-act="hostTab" data-arg="board">시세판</button></div></div>
     <div class="h-grid"><div>${main}</div>
       <aside class="h-rail">
-        <div class="board-panel center"><span class="clock big" data-clock style="display:none"></span><div class="faint t15 b" ${S.room.deadline ? 'hidden' : ''}>타이머 꺼짐</div>
+        <div class="board-panel center"><span class="clock big" data-clock style="display:none"></span><div class="faint t15" ${S.room.deadline ? 'hidden' : ''}>타이머 꺼짐</div>
           <div class="ctl-row mt-m">${[120, 180, 240, 300].map(s => `<button class="btn soft" data-act="hostTimer" data-arg="${s}">${s / 60}분</button>`).join('')}<button class="btn soft" data-act="hostAddTime">+30초</button>${S.room.deadline ? '<button class="btn soft" data-act="hostTimerOff">끄기</button>' : ''}</div></div>
         <div class="board-panel"><div class="row" style="gap:16px"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--surface-3)" stroke-width="12"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--mint)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pr)}"/></svg><div class="lab"><div><b class="num">${done}</b><small>/ ${total}명</small></div></div></div>
-          <div class="grow"><h3>주문 마감한 학생</h3><p class="muted t14 mt-s">마감하지 않은 학생이 담아 둔 주문은 장이 열릴 때 자동으로 접수돼요.</p></div></div>
+          <div class="grow"><h3>주문 마감</h3></div></div>
           <button class="auto-adv ${autoAdvanceOn() ? 'on' : ''}" data-act="hostAutoToggle" role="switch" aria-checked="${autoAdvanceOn()}"><span class="sw"><i></i></span><span>모두 마감하면 자동으로 장 열기</span></button>
           <div class="mt-m" style="max-height:28vh;overflow:auto">${playerChips(true)}</div></div>
         ${brk && !S.brkSeen[r] ? `<button class="btn line lg block brk-btn" data-act="hostBreaking">속보 내보내기 (1분 뒤 마감)</button>` : ''}
-        ${brk && S.brkSeen[r] ? `<div class="notice"><span class="faint t12 b">내보낸 속보</span><br><b>${esc(brk.hd)}</b></div>` : ''}
-        <button class="btn primary xl block" id="closeBtn" data-act="hostClose">주문 마감하고 장 시작</button>
+        ${brk && S.brkSeen[r] ? `<div class="notice brk-sent"><span class="kick">속보</span><b>${esc(brk.hd)}</b></div>` : ''}
+        <button class="btn primary xl block" id="closeBtn" data-act="hostClose">마감하고 장 시작</button>
       </aside></div>`;
 }
 function hostBoard(r) {
   const idx = MK.index.pre(r), iv = idx[idx.length - 1].c, ip = idx[idx.length - 2].c;
-  return `<div class="board-panel"><div class="row between wrap"><div><div class="faint b t14">주스피 · 장 시작 전</div><div class="row" style="gap:10px;align-items:baseline"><b style="font-size:38px;font-weight:900;letter-spacing:-.03em" class="num">${iv.toFixed(2)}</b>${chgHtml(iv - ip, (iv / ip - 1) * 100, { noDiff: true })}</div></div><span class="chip mint">현재가 = 주문 체결 가격</span></div>
+  return `<div class="board-panel"><div class="row between wrap"><div class="idx-head"><div class="faint t14">주스피</div><div class="row" style="gap:10px;align-items:baseline"><b class="num">${iv.toFixed(2)}</b>${chgHtml(iv - ip, (iv / ip - 1) * 100, { noDiff: true })}</div></div></div>
     <div class="board-grid mt-m">${COMPANIES.map(c => boardTile(c, r)).join('')}</div>
     ${EN.products.length ? `<div class="board-sub">ETF · 채권</div><div class="board-grid prods">${assetsOf(EN.products).map(c => boardTile(c, r)).join('')}</div>` : ''}</div>`;
 }
 function boardTile(c, r) {
   const dc = MK.dayChange(c.k, r);
-  return `<div class="tile"><div class="th">${logo(c.k, 30)}<span class="nm">${c.name}</span></div><div class="px num">${fmt(MK.price(c.k, r))}</div><div class="pc ${cls(dc.diff)}">${apct(dc.pct)}</div><canvas data-spark="${c.k}|${r}" aria-hidden="true"></canvas></div>`;
+  return `<div class="tile"><div class="th">${logo(c.k, 36)}<span class="nm">${c.name}</span></div><div class="px num">${fmt(MK.price(c.k, r))}</div><div class="pc ${cls(dc.diff)}">${apct(dc.pct)}</div><canvas data-spark="${c.k}|${r}" aria-hidden="true"></canvas></div>`;
 }
 function hostClosing() {
-  return `<div class="opening">${BRAND.kangaroo('coin', 128, '동전을 주머니에 넣는 캥거루')}<h1 style="font-size:42px">주문 마감</h1><p class="muted t17 mt-s">주문을 체결하고 정산하는 중이에요<span class="dots"></span></p>
-    <button class="btn primary lg mt-l" id="closeBtn" data-act="hostClose" ${S.busy ? 'disabled' : ''}>${S.busy ? '체결·정산 중…' : '결과 다시 집계'}</button>
-    <p class="faint t14 mt-s">10초 넘게 멈춰 있으면 다시 눌러 주세요. 여러 번 눌러도 두 번 계산되지 않아요.</p></div>`;
+  return `<div class="opening host">${BRAND.kangaroo('coin', 128, '동전을 주머니에 넣는 캥거루')}<h1>체결·정산 중<span class="dots"></span></h1>
+    <button class="btn line lg mt-l" id="closeBtn" data-act="hostClose" ${S.busy ? 'disabled' : ''}>${S.busy ? '체결·정산 중…' : '결과 다시 집계'}</button>
+    <p class="faint t14 mt-s">멈춰 있으면 다시 누르세요 · 중복 계산 없음</p></div>`;
 }
 
 /* ---------- 장 마감 리플레이 (시세판) ---------- */
@@ -381,14 +379,14 @@ function hostReveal() {
   const r = S.room.round, key = `kitc_hrp_${S.roomId || 'demo'}_${r}`;
   const done = !!SS.get(key) || reduceMotion();
   const d = MK.dates(r).post;
-  const tile = c => `<div class="tile" id="tl-${c.k}" data-k="${c.k}"><span class="rank" id="tr-${c.k}"></span><div class="th">${logo(c.k, 30)}<span class="nm">${c.name}</span></div><div class="px num" id="tp-${c.k}">${fmt(MK.price(c.k, r))}</div><div class="pc" id="tc-${c.k}">0.00%</div><canvas id="tv-${c.k}" aria-hidden="true"></canvas></div>`;
+  const tile = c => `<div class="tile" id="tl-${c.k}" data-k="${c.k}"><span class="rank" id="tr-${c.k}"></span><div class="th">${logo(c.k, 36)}<span class="nm">${c.name}</span></div><div class="px num" id="tp-${c.k}">${fmt(MK.price(c.k, r))}</div><div class="pc" id="tc-${c.k}">0.00%</div><canvas id="tv-${c.k}" aria-hidden="true"></canvas></div>`;
   const tiles = COMPANIES.map(tile).join(''), ptiles = assetsOf(EN.products).map(tile).join('');
   return `<section class="board-panel" id="replayPanel">
       <div class="replay-head"><div><div class="day" id="rpDay">${r}라운드 · 장이 열렸어요</div><div class="date num" id="rpDate">${MK.fmtDate(d[0])}</div></div>
         <div class="row wrap"><span class="live-chip" id="rpBell">장 진행 중</span><button class="btn soft sm" data-act="replayAgain">${BRAND.ICON.refresh(16)} 다시 보기</button>${done ? '' : '<button class="btn soft sm" data-act="replaySkip">건너뛰기</button>'}</div></div>
       <div class="progress"><span id="rpProg"></span></div>
       <div id="rpShock" class="mt-m"></div>
-      <div class="idx-box mt-m"><div><div class="faint b t14">주스피</div><div class="v num" id="rpIdx">${MK.index.at(r).toFixed(2)}</div><div class="d num" id="rpIdxC">0.00%</div></div><canvas id="rpIdxChart" aria-hidden="true"></canvas></div>
+      <div class="idx-box mt-m"><div><div class="faint t14">주스피</div><div class="v num" id="rpIdx">${MK.index.at(r).toFixed(2)}</div><div class="d num" id="rpIdxC">0.00%</div></div><canvas id="rpIdxChart" aria-hidden="true"></canvas></div>
       <div class="board-grid" id="rpGrid">${tiles}</div>
       ${ptiles ? `<div class="board-sub">ETF · 채권</div><div class="board-grid prods" id="rpGridP">${ptiles}</div>` : ''}</section>
     <section id="rpResults" ${done ? '' : 'hidden'}>${hostResults(r)}</section>`;
@@ -399,9 +397,9 @@ function hostResults(r) {
     <aside class="col gap-l"><div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))">
         <div class="stat"><small>평균 수익률</small><b class="num ${cls(st.avg)}">${pct(st.avg)}</b></div>
         <div class="stat"><small>수익 낸 학생</small><b class="num">${st.winners}<span class="faint t15">/${st.n}명</span></b></div>
-        <div class="stat"><small>가장 많이 산 종목</small><b style="font-size:19px">${st.top ? coOf(st.top.k).name : '-'}</b>${st.top ? `<span class="faint t13 b"> ${st.top.n}명</span>` : ''}</div>
+        <div class="stat"><small>가장 많이 산 종목</small><b class="nm">${st.top ? coOf(st.top.k).name : '-'}</b>${st.top ? `<span class="faint t13"> ${st.top.n}명</span>` : ''}</div>
         <div class="stat"><small>현금만 가진 학생</small><b class="num">${st.cashOnly}명</b></div></div>
-      <div class="board-panel"><div class="panel-h"><h3>현재 순위</h3><span class="chip">${S.players.length}명</span></div><div class="lb" id="lb">${leaderboard(S.players, 12, true)}</div></div>
+      <div class="board-panel"><div class="panel-h"><h3>순위</h3><span class="chip">${S.players.length}명</span></div><div class="lb" id="lb">${leaderboard(S.players, 12, true)}</div></div>
       <button class="btn primary xl block" data-act="hostNext">${last ? '최종 순위 발표' : `${r + 1}라운드 시작`}</button></aside></div>`;
 }
 function leaderboard(list, limit, withDelta) {
@@ -413,7 +411,7 @@ function leaderboard(list, limit, withDelta) {
     const rk = 1 + sorted.filter(x => Number(x.balance) > Number(p.balance)).length;
     const prk = 1 + prevSorted.filter(x => prevBal(x) > prevBal(p)).length;
     const dlt = prk - rk, ret = (Number(p.balance) / START - 1) * 100;
-    return `<div class="lbrow ${rk <= 3 ? 'top' : ''}" data-pid="${p.id}" data-prev="${prk}" data-act="hostPlayer" data-arg="${p.id}" role="button" tabindex="0" style="cursor:pointer"><span class="rk">${rk}</span>${BRAND.avatar(p.id, 32)}<span class="nm">${esc(p.name)}</span><span class="rt"><span class="bal">${won(p.balance)}</span><br><span class="sub ${cls(ret)}">${pct(ret, 1)}</span>${withDelta && S.room.round > 1 ? `<span class="sub dl ${dlt > 0 ? 'up' : dlt < 0 ? 'down' : 'faint'}">${dlt > 0 ? '▲' + dlt : dlt < 0 ? '▼' + (-dlt) : '순위 유지'}</span>` : ''}</span></div>`;
+    return `<div class="lbrow ${rk <= 3 ? 'top' : ''}" data-pid="${p.id}" data-prev="${prk}" data-act="hostPlayer" data-arg="${p.id}" role="button" tabindex="0" style="cursor:pointer"><span class="rk px-font">${rk}</span>${BRAND.avatar(p.id, 32)}<span class="nm">${esc(p.name)}</span><span class="rt"><span class="bal">${won(p.balance)}</span><br><span class="sub ${cls(ret)}">${pct(ret, 1)}</span>${withDelta && S.room.round > 1 ? `<span class="sub dl ${dlt > 0 ? 'up' : dlt < 0 ? 'down' : 'faint'}">${dlt > 0 ? '▲' + dlt : dlt < 0 ? '▼' + (-dlt) : '−'}</span>` : ''}</span></div>`;
   }).join('');
 }
 function animateLeaderboard() {
@@ -486,7 +484,7 @@ function hostFinal() {
   const avg = ranked.length ? ranked.reduce((s, p) => s + Number(p.balance), 0) / ranked.length : START;
   const winners = ranked.filter(p => Number(p.balance) > START).length;
   const best = EN.bestStockOverall(), perfect = EN.perfectPlay();
-  const pod = (p, n) => p ? `<div class="pod p${n}">${BRAND.avatar(p.id, n === 1 ? 84 : 64)}<div class="who">${esc(p.name)}</div><div class="bal num">${won(p.balance)} <span class="${cls(p.balance - START)}">${pct((p.balance / START - 1) * 100, 1)}</span></div><div class="bar">${n}</div></div>` : '<div></div>';
+  const pod = (p, n) => p ? `<div class="pod p${n}">${BRAND.avatar(p.id, n === 1 ? 84 : 64)}<div class="who">${esc(p.name)}</div><div class="bal num">${won(p.balance)} <span class="${cls(p.balance - START)}">${pct((p.balance / START - 1) * 100, 1)}</span></div><div class="bar"><span class="px-font">${n}</span></div></div>` : '<div></div>';
   const aw = EN.awards(S.players, S.allSubs);
   const awVal = a => a.unit === 'pct' ? pct(a.value, 1) : a.unit === 'won' ? signedWon(a.value) : a.unit === 'stocks' ? `평균 ${a.value.toFixed(1)}종목` : a.unit === 'wins' ? `${a.value}라운드 수익` : '함정 종목 0개';
   return `<div class="final-head">${BRAND.kangaroo('cheer', 120, '만세하는 캥거루')}<h1>최종 순위</h1><p class="faint b t15 mt-s">${esc(LV.label)} · ${NROUNDS}라운드</p></div>
@@ -494,14 +492,14 @@ function hostFinal() {
     <div class="board-panel mt-l"><div class="panel-h"><h3>시상</h3></div><div class="awards">${aw.map(a => `<div class="award"><small>${esc(a.title)}</small><b>${esc(a.who.name)}</b><span>${awVal(a)}${a.note ? ' · ' + esc(a.note) : ''}</span></div>`).join('') || '<p class="muted">참가자가 없어요</p>'}</div></div>
     <div class="stats mt-m"><div class="stat"><small>참가 인원</small><b class="num">${ranked.length}명</b></div><div class="stat"><small>평균 수익률</small><b class="num ${cls(avg - START)}">${pct((avg / START - 1) * 100)}</b></div><div class="stat"><small>수익 낸 학생</small><b class="num">${winners}명</b></div><div class="stat"><small>최고 수익 종목</small><b style="font-size:19px">${best.name} <span class="up t15">${pct(best.cum, 1)}</span></b></div></div>
     <div class="board-panel mt-m"><div class="panel-h"><h3>전체 순위</h3><button class="btn soft sm" data-act="exportCsv">결과 내려받기 (CSV)</button></div><div class="lb cols">${leaderboard(S.players, 0, false)}</div></div>
-    <div class="board-panel mt-m"><div class="lesson">${NROUNDS}라운드 동안 가장 많이 오른 주식은 ${best.name}(${pct(best.cum, 1)})${josa(best.name, '이었/였', true)}어요. 매 라운드 가장 많이 오른 종목에 전 재산을 넣었다면 ${won(perfect)}이 됐어요. 우리 반 1등은 ${esc((ranked[0] || {}).name || '-')}의 ${won((ranked[0] || {}).balance || START)}이에요.</div>
+    <div class="board-panel mt-m"><div class="lesson">${NROUNDS}라운드 동안 가장 많이 오른 종목은 ${best.name}(${pct(best.cum, 1)})${josa(best.name, '이었/였', true)}어요. 매 라운드 가장 많이 오른 종목에 전부 넣었다면 ${won(perfect)}이 됐어요.</div>
       <div class="row mt-m wrap"><button class="btn primary lg grow" data-act="hostRestart">같은 학생들과 다시 하기</button><button class="btn line lg" data-act="hostNewRoom">새 게임 만들기</button></div></div>`;
 }
 function confetti() {
   if (reduceMotion()) return;
   const cv = document.createElement('canvas'); cv.id = 'confetti'; document.body.appendChild(cv);
   const ctx = cv.getContext('2d'), W = cv.width = innerWidth, H = cv.height = innerHeight;
-  const cols = ['#42B89E', '#A4D9F3', '#FFB392', '#224A45', '#DDF4E8', '#FFFFFF'];
+  const cols = ['#CC785C', '#E8A55A', '#F2C45C', '#79B58C', '#5C89C9', '#2A2420', '#FFFFFF'];
   const ps = Array.from({ length: 180 }, () => ({ x: W / 2 + (Math.random() - .5) * W * .3, y: H * .35, vx: (Math.random() - .5) * 16, vy: -Math.random() * 15 - 5, s: 5 + Math.random() * 7, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[Math.floor(Math.random() * cols.length)] }));
   const t0 = performance.now();
   (function f(now) { ctx.clearRect(0, 0, W, H); ps.forEach(p => { p.vy += .38; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * .66); ctx.restore(); }); if (now - t0 < 4500) requestAnimationFrame(f); else cv.remove(); })(t0);
