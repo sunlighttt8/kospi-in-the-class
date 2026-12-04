@@ -104,6 +104,59 @@ const ILLUST = (() => {
   function waves(g, y) { fill(g, 0, y, W, H - y, 's'); fill(g, 0, y, W, 1, 'o'); for (let j = y + 2; j < H; j += 3) for (let x = (j % 6); x < W; x += 6) { set(g, x, j, 'b'); set(g, x + 1, j, 'b'); set(g, x + 2, j - 1, 'w'); } }
 
   /* ---------- 장면 ---------- */
+  /* 백신 장면 바탕 (80×50, 글자 = 팔레트 PAL) — v6.2 도트 작업실 */
+  const VACCINE = [
+    'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkllllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkllllllllllllllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkkkkkkkkkllllllllllllllllDlkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkkkkkkklllllllllllllllllDlGolkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkkkkkklllllllllllllllllDlGoollkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkkkkkllllllllllllllllDDlGoollllkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkkkklllllllllllollllDlGGoollllllkkkkkkkkkkkkkookkkkkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkkklllllllllllowollDloooollllllllkkkkkkkkkooommoookkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkkkllllllllllowwwoDloolllllllllllkkkkkkooommmmmmmmoookkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkkllllllllllowwwwwoGolllllllllllllkkkkommmmmmmmmmmmmmokkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkklllllllloowwwwwwwoolllllllllllllkkkkommmmmmmmmmmmmmokkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkllllllllowwwwwwwwwoollllllllllllllkkkommmmmmmmmwmmmmokkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkklllllllowwowwwwwwooollllllllllllllkkkommmmmmmmwwmmmmokkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkkllllllowwosowwwwooolllllllllllllllkkkommmwmmmwwmmmmmokkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkllllloowwosssowoooolllllllllllllllllkkommmwwmwwmmmmmmokkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkllllowwwosssssooolllllllllooooooooolkkommmmwwwmmmmmmmokkkkkkkk',
+    'kkkkkkkkkkkkkkkkkklllowwwosssssssollllllllllobbbbbbbolkkommmmmwmmmmmmmmokkkkkkkk',
+    'kkkkkkkkkkkkkkkkkkllowwwossssssssollllllllllobbbbbbbolkkkommmmmmmmmmmmokkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkklowwoossssssssoollllllllllooooooooolkkkkommmmmmmmmmokkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkkoowwosssssssssooollllllllllooooooooolkkkkkommmmmmmmokkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkkowwwosssssssssooolllllllllllowwwwwwwolkkkkkkommmmmmokkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkkowwwosssssssssooollllllllllllowwwwwwwolkkkkkkkommmmokkkkkkkkkkkkk',
+    'kkkkkkkkkkkkkkowwwossssssssooollllllllllllllowwwwwwwokkkkkkkkkommokkkkkkkkkkkkkk',
+    'kkkkkkkkkkkkoowwwossssssssooolllllllllllllllowwwwwwwokkkkkkkkkkookkkkkkkkkkkkkkk',
+    'kkkkkkkkkkkowwwwossssssssooollllllllllllllllowwwwwwwokkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkkkkkowwwwwwossssssooolllllllllllllllllosssssssokkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkkkoowwwwwwwwossssooollllllllllllllllllosssssssokkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkkogowwwwwwwooossooolllllllllllllllllllosssssssokkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkkogggowwwwwooooooolllllllllllllllllllllosssssssokkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkogggggowwwoookkoollllllllllllllllllllllosssssssokkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkogggggggowoookkkkkklllllllllllllllllllllosssssssokkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkogggggggooookkkkkkkkllllllllllllllllllllosssssssokkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'kkkkkogggggooookkkkkkkkkklllllllllllllllllllosssssssokkkkkkkkkkkkkkkkkkkkkkkkkkk',
+    'KkKkKkogggooKkKkKkKkKkKkKkKllllllllllllllllloooooooookKkKkKkKkKkKkKkKkKkKkKkKkKk',
+    'kKkKkKoogooKkKkKkKkKkKkKkKkKkllllllllllllllKkKkKkKkKkKkKkKkKkKkKkKkKkKkKkKkKkKkK',
+    'KkKkKoKkooKkKkKkKkKkKkKkKkKkKkKkllllllllKkKkKkKkKkKkKkKkKkKkKkKkKkKkKkKkKkKkKkKk',
+    'KKKKoKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK',
+    'KKKoKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK',
+    'KKoKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK',
+    'KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK',
+    'oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo',
+    'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC',
+    'dCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdCdC',
+    'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC',
+    'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC',
+    'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC',
+    'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC',
+  ];
   const SCENES = {
     oil: () => {
       const g = sky(40); sun(g, 66, 9, 5); cloud(g, 26, 4); ground(g, 40);
@@ -274,12 +327,8 @@ const ILLUST = (() => {
       face(g, 63, 30, 'bear');
       return g;
     },
-    vaccine: () => {
-      const g = sky(43); backdrop(g, 36, 21, 18, 'l'); floor(g, 43);
-      poly(g, [[8, 30], [34, 9], [39, 14], [13, 35]], 'w'); poly(g, [[16, 27], [30, 15], [35, 20], [21, 32]], 's');
-      line(g, 36, 11, 43, 5, 'D'); line(g, 37, 12, 44, 6, 'G'); poly(g, [[4, 34], [9, 29], [14, 34], [9, 39]], 'g'); line(g, 6, 37, 2, 41, 'o');
-      box(g, 44, 22, 9, 15, 'w'); box(g, 44, 18, 9, 4, 'b'); fill(g, 45, 28, 7, 8, 's');
-      poly(g, [[56, 12], [64, 9], [72, 12], [72, 20], [64, 27], [56, 20]], 'm'); stamp(g, 60, 14, ['......w', '.....ww', 'w...ww.', 'ww.ww..', '.www...', '..w....']);
+    vaccine: () => {  // v6.2 도트 작업실에서 고친 그림: 바탕 격자 + 고양이 얼굴
+      const g = VACCINE.map(r => [...r]);
       face(g, 59, 30, 'cat');
       return g;
     },

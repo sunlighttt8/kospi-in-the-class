@@ -46,7 +46,8 @@ test('wait-screen cards: enough per level, quizzes have an O/X answer and an exp
     assert.ok(cards.length >= 15, `${lv} has ${cards.length} cards`);
     const quiz = cards.filter(c => c.ox != null);
     assert.ok(quiz.length >= 5, `${lv} has ${quiz.length} quizzes`);
-    for (const c of quiz) { assert.equal(typeof c.ox, 'boolean'); assert.match(c.b, c.ox ? /^맞아요/ : /^아니에요/, c.t); }
+    // v6.2: 결과 줄이 ‘맞았어요/틀렸어요. 정답은 O/X예요.’를 따로 보여 주므로 풀이는 이유만 (‘맞아요./아니에요.’로 시작하지 않음)
+    for (const c of quiz) { assert.equal(typeof c.ox, 'boolean'); assert.ok(c.b.length >= 10, c.t); assert.doesNotMatch(c.b, /^(맞아요|아니에요)/, c.t); }
     for (const c of cards) assert.ok(c.t.length <= 60 && c.b.length <= 140, c.t);
   }
   // 초등 카드에는 고등 용어가 나오지 않음

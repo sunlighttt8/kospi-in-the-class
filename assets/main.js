@@ -39,19 +39,19 @@ function renderLanding(app) {
   const tiles = ['tech', 'elec', 'hwa', 'pharm', 'car', 'net'].map(k => `<div class="hb-tile" id="hb-${k}">${logo(k, 36)}<div class="grow" style="min-width:0"><div class="nm">${coOf(k).name}</div><div class="hb-q"><span class="px num" id="hbp-${k}"></span><span class="pc num" id="hbc-${k}"></span></div></div></div>`).join('');
   app.innerHTML = topbar('', { home: 'noop' }) + `<main class="landing">
     <section class="copy">
-      <div class="hero">${BRAND.kangaroo('wave', 128, '손을 흔드는 캥거루 마스코트')}<h1>경제 기사로 하는<br>모의투자 게임</h1></div>
+      <div class="hero">${BRAND.kangaroo('wave', 128, '손을 흔드는 캥거루 마스코트')}<h1>경제 뉴스로 배우는<br>모의투자</h1></div>
       ${resume}
       <div class="join-card">
-        <label class="lbl" for="landCode">입장 코드</label>
-        <div class="row"><input class="field code-input" id="landCode" maxlength="7" inputmode="numeric" pattern="[0-9 ]*" placeholder="000 000" autocomplete="off" spellcheck="false" aria-label="입장 코드 숫자 6자리"><button class="btn primary lg" data-act="landJoin">입장</button></div>
+        <label class="lbl" for="landCode">입장 코드 6자리</label>
+        <div class="row"><input class="field code-input" id="landCode" maxlength="7" inputmode="numeric" pattern="[0-9 ]*" placeholder="000 000" autocomplete="off" spellcheck="false" aria-label="입장 코드 숫자 6자리"><button class="btn primary lg" data-act="landJoin">게임 입장</button></div>
       </div>
       <nav class="roles" aria-label="다른 방법">
-        <button class="role" data-act="hostStart"><span class="ic">${BRAND.ICON.teacher(20)}</span><b>수업 열기</b></button>
-        <button class="role" data-act="soloStart"><span class="ic">${BRAND.ICON.robot(20)}</span><b>혼자 연습</b>${so && so.room && so.room.stage !== 'final' ? '<span class="chip accent">이어서</span>' : ''}</button>
-        <button class="role" data-act="demoFromLanding"><span class="ic">${BRAND.ICON.screen(20)}</span><b>진행 화면 미리 보기</b></button>
+        <button class="role" data-act="hostStart"><span class="ic">${BRAND.uiIcon('board', 32)}</span><b>수업 열기</b></button>
+        <button class="role" data-act="soloStart"><span class="ic">${BRAND.uiIcon('robot', 32)}</span><b>혼자 연습</b>${so && so.room && so.room.stage !== 'final' ? '<span class="chip accent">이어서</span>' : ''}</button>
+        <button class="role" data-act="demoFromLanding"><span class="ic">${BRAND.uiIcon('screen', 32)}</span><b>진행 화면 미리 보기</b></button>
       </nav>
       ${LIVE_OK ? '' : '<div class="notice warn mt-m">서버에 연결하지 못했어요. 혼자 연습과 미리 보기는 할 수 있어요.</div>'}
-      <p class="legal">회사·기사·주가는 모두 가상이에요 · ${esc(VERSION_LABEL)}</p>
+      <p class="legal">회사·기사·주가는 게임 속 가상 설정이에요. ${esc(VERSION_LABEL)}</p>
     </section>
     <section class="hero-board" aria-label="지난 장 다시보기 시세판">
       <div class="hb-top"><div class="hb-idx"><small>주스피</small><b class="num" id="hbIdx">0</b><span class="d num" id="hbIdxC"></span></div><div class="hb-date"><div id="hbLv"></div><div id="hbDate" class="num"></div></div></div>
@@ -120,14 +120,14 @@ function renderJoin(app, opts = {}) {
     ${opts.busyMsg ? '<section class="card wait"><div class="spinner"></div></section>' : `
     ${rec && !opts.msg ? `<button class="resume-card" style="margin:0 0 12px" data-act="resumeMine" data-arg="${esc(code)}"><span class="ic">${BRAND.ICON.play(20)}</span><span><b>${esc(rec.name)}</b><span class="num">${esc(fmtCode(code))}</span></span><span class="go">이어하기</span></button>` : ''}
     <section class="card">
-      <label class="lbl" for="joinCode">입장 코드</label>
+      <label class="lbl" for="joinCode">입장 코드 6자리</label>
       <input class="field code-input" id="joinCode" maxlength="7" inputmode="numeric" pattern="[0-9 ]*" placeholder="000 000" value="${esc(code)}" autocomplete="off" spellcheck="false">
       <label class="lbl mt-m" for="joinName">이름</label>
       <input class="field" id="joinName" maxlength="14" placeholder="예) 3반 김하늘" value="${esc(opts.name || '')}" autocomplete="off">
-      <button class="btn primary lg block mt-l" id="joinBtn" data-act="join">입장</button>
+      <button class="btn primary lg block mt-l" id="joinBtn" data-act="join">게임 입장</button>
       <div class="err" id="joinErr" role="alert" ${opts.msg ? '' : 'style="display:none"'}>${esc(opts.msg || '')}</div>
-      <details class="rejoin-box" ${opts.rejoin ? 'open' : ''}><summary>다른 폰에서 이어하기</summary>
-        <p class="t14 muted">선생님께 받은 <b>다시 들어오기 QR</b>을 찍거나, 위에 처음 이름을 넣고 4자리 숫자를 입력하세요.</p>
+      <details class="rejoin-box" ${opts.rejoin ? 'open' : ''}><summary>다른 기기에서 이어하기</summary>
+        <p class="t14 muted">선생님이 보여 준 <b>재입장 QR</b>을 찍거나, 입장 코드와 처음 쓴 이름, 재입장 코드 4자리를 입력해 주세요.</p>
         <input class="field code-input mt-s" id="rjCode" maxlength="4" inputmode="numeric" placeholder="0000" autocomplete="off" aria-label="재입장 코드 4자리">
         <button class="btn line block mt-s" data-act="rejoin">이어하기</button></details>
       ${LIVE_OK ? '' : '<div class="notice warn mt-m">서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.</div>'}
@@ -152,8 +152,8 @@ async function autoClaim(code, name, pin) {
   renderJoin($('app'), { code, busyMsg: `${name} 님으로 이어서 들어가고 있어요` });
   try {
     const p = await claimRejoin(code, name, pin);
-    if (!p) renderJoin($('app'), { code, name, rejoin: true, msg: 'QR이 이미 쓰였거나 30분이 지났어요. 선생님께 새 QR을 받아 주세요.' });
-  } catch (e) { renderJoin($('app'), { code, name, rejoin: true, msg: '이어서 들어가지 못했어요. 인터넷을 확인하고 QR을 다시 찍어 주세요. (' + e.message + ')' }); }
+    if (!p) renderJoin($('app'), { code, name, rejoin: true, msg: '이미 사용했거나 30분이 지난 QR이에요. 선생님에게 새 QR을 받아 주세요.' });
+  } catch (e) { if (!e.kitc) console.warn('[autoClaim]', e); renderJoin($('app'), { code, name, rejoin: true, msg: e.kitc ? e.message : '이어서 들어가지 못했어요. 인터넷 연결을 확인하고 QR을 다시 찍어 주세요.' }); }
 }
 /* 진행 넘기기 QR: 진행자 키를 받아 같은 방을 이어서 진행 */
 async function importHostKey(code, key, ch) {

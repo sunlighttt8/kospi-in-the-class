@@ -37,7 +37,7 @@ async function clickAct(c, act, arg) {
 async function answer(c, label) { await c.p.locator('[data-ask]', { hasText: label }).first().click(); }
 async function closeOverlays(c) {
   for (let i = 0; i < 4 && await c.p.locator('.overlay').count(); i++) {
-    // 라운드 시작 뉴스 팝업에는 닫기 버튼이 없고 [자세히 읽기]만 있음
+    // 라운드 시작 뉴스 팝업에는 닫기 버튼이 없고 [뉴스 자세히 보기]만 있음
     if (await c.p.locator('.nl-modal').count()) await c.p.locator('.nl-modal [data-act="newsletterRead"]').click({ timeout: 3000 }).catch(() => {});
     else await c.p.locator('.overlay [data-act="closeOverlay"]').first().click({ timeout: 3000 }).catch(() => {});
     await c.p.waitForTimeout(200);
@@ -118,7 +118,7 @@ try {
   // 이름 중복 + 부적절한 이름
   const D = await newClient('D', { ...phone });
   await D.p.goto(BASE + '#/play?code=' + code); await D.p.fill('#joinName', '김하늘'); await D.p.click('#joinBtn');
-  await D.p.waitForSelector('#joinErr:not([style*="none"])'); assert.match(await D.p.textContent('#joinErr'), /이미 있어요/);
+  await D.p.waitForSelector('#joinErr:not([style*="none"])'); assert.match(await D.p.textContent('#joinErr'), /이미 같은 이름/);
   await D.p.fill('#joinName', '시발 ㅋㅋ'); await D.p.click('#joinBtn'); assert.match(await D.p.textContent('#joinErr'), /어울리는 이름/);
   await D.ctx.close();
   await shot(A, '02-student-lobby', true);
@@ -265,7 +265,7 @@ try {
     await host.p.waitForSelector('.breaking-modal', { timeout: 10000 });
     await shot(host, '16-host-breaking');
     await shot(A, '17-student-breaking');
-    // 이미 마감한 학생: [그대로 두기] [주문 고치기]
+    // 이미 마감한 학생: [주문 유지] [주문 수정]
     await A.p.locator('.breaking-modal [data-act="editOrders"]').click();
     await host.p.locator('.breaking-modal [data-act="closeOverlay"]').click();
     for (const c of [B, C]) { await c.p.waitForSelector('.breaking-modal', { timeout: 10000 }); await c.p.locator('.breaking-modal [data-act="closeOverlay"]').click(); }
@@ -283,7 +283,7 @@ try {
   await host.p.waitForFunction(() => S.subs.length === 1, null, { timeout: 15000 });
   // 진행자가 마감: B가 담아 둔 주문은 자동으로 접수돼야 함
   await host.p.locator('#closeBtn').click();
-  await host.p.waitForSelector('[data-ask]'); await answer(host, '마감하고 장 시작');
+  await host.p.waitForSelector('[data-ask]'); await answer(host, '주문 마감하고 장 열기');
   await waitStage(host, 'reveal', 2, 40000);
   await host.p.waitForSelector('#rpResults:not([hidden])', { timeout: 25000 });
   log('round 2 closed by host');
@@ -351,7 +351,7 @@ try {
   await host.p.locator('#closeBtn').click();
   const brk4 = await st(host, () => !!(LV.BREAKING && LV.BREAKING[4]) && !S.brkSeen[4]);
   if (brk4) { await host.p.waitForSelector('[data-ask]'); await answer(host, '속보 없이 마감'); }
-  else { await host.p.waitForSelector('[data-ask]', { timeout: 5000 }).then(() => answer(host, '마감하고 장 시작')).catch(() => {}); }
+  else { await host.p.waitForSelector('[data-ask]', { timeout: 5000 }).then(() => answer(host, '주문 마감하고 장 열기')).catch(() => {}); }
   // 정산 도중 진행자 기기가 끊겼다가 새로고침 → 저절로 이어서 정산
   await host.p.waitForFunction(() => S.room && S.room.stage !== 'round', null, { timeout: 20000 });
   hostOffline = true; await host.p.waitForTimeout(300);

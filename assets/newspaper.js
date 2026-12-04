@@ -85,7 +85,7 @@ const PAPER = (() => {
   function indicators(L, r) {
     const m = L.ROUNDS[r].macro; if (!m) return '';
     return `<div class="np-ind"><div class="lab"><b>시장 지표</b><small>${shortDate(L, r)}</small></div>
-      ${m.map(([a, b, c], i) => `<button class="cell" data-act="indicator" data-arg="${r}|${i}" aria-label="${esc(a)} ${esc(b)} ${esc(c)} 설명 보기"><small>${esc(a)}</small><b>${esc(b)}</b><i class="${dirOf(c)}">${esc(c)}</i></button>`).join('')}</div>`;
+      ${m.map(([a, b, c], i) => `<button class="cell" data-act="indicator" data-arg="${r}|${i}" aria-label="${esc(a)} ${esc(b)} ${esc(c)} 설명 보기"><small>${esc(a)}</small><b>${esc(b)}</b><i class="${dirOf(c)}">${esc(c)}</i><span class="q" aria-hidden="true">?</span></button>`).join('')}</div>`;
   }
   /* 지표 설명 창 */
   function indicatorSheet(L, r, i) {
@@ -172,14 +172,14 @@ const PAPER = (() => {
   }
   function breakingModal(L, r, opts = {}) {
     const b = L.BREAKING[r];
-    const btns = opts.done ? `<div class="row mt-m" style="gap:8px"><button class="btn line lg grow" data-act="closeOverlay">그대로 두기</button><button class="btn primary lg grow" data-act="editOrders">주문 고치기</button></div>`
+    const btns = opts.done ? `<div class="row mt-m" style="gap:8px"><button class="btn line lg grow" data-act="closeOverlay">주문 유지</button><button class="btn primary lg grow" data-act="editOrders">주문 수정</button></div>`
       : `<button class="btn primary lg block mt-m" data-act="closeOverlay">확인</button>`;
     return `<div class="breaking-modal np" role="alertdialog" aria-labelledby="brk-hd">
       <div class="bh"><span class="siren"></span>속보</div>
       <div class="bb paper"><div class="np-meta"><span>주스피일보 호외</span><span>${dateText(L, r)}</span></div>
         <h3 class="np-hd" id="brk-hd">${esc(b.hd)}</h3><div class="np-bd"><p>${linkify(b.bd, false)}</p></div>${btns}</div></div>`;
   }
-  /* ---------- 새 라운드 뉴스 팝업: 주스피일보 한 장 (제목 + 그림 2단). 닫기 없이 [자세히 읽기]만 ---------- */
+  /* ---------- 새 라운드 뉴스 팝업: 주스피일보 한 장 (제목 + 그림 2단). 닫기 없이 [뉴스 자세히 보기]만 ---------- */
   function newsletter(L, r) {
     ILLUST.mount();
     const R = L.ROUNDS[r], items = ordered(L.NEWS[r].items);
@@ -192,7 +192,7 @@ const PAPER = (() => {
         ${ind}
         <div class="nl-grid">${items.map(it => `<div class="nl-item"><div class="nl-pic">${ILLUST.svg(ILLUST.keyFor(it), { crop: true })}<span class="np-sec">${esc(it.sec)}</span></div><b>${esc(it.hd)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</div>`).join('')}</div>
       </div>
-      <div class="nl-foot"><button class="btn lg block nl-read" data-act="newsletterRead" autofocus>자세히 읽기</button></div></div>`;
+      <div class="nl-foot"><button class="btn lg block nl-read" data-act="newsletterRead" autofocus>뉴스 자세히 보기</button></div></div>`;
   }
   return { scrapbook, frontPage, breakingModal, newsletter, indicatorSheet, article, gfx, dateText, esc, linkify };
 })();
